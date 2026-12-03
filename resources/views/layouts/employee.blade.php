@@ -3,102 +3,178 @@
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <title>@yield('title', 'Employee Portal') — WangjeeTime</title>
+    <title>@yield('title', 'My Dashboard') — WangjeeTime</title>
     <script src="https://cdn.tailwindcss.com"></script>
+    <script defer src="https://cdn.jsdelivr.net/npm/alpinejs@3.x.x/dist/cdn.min.js"></script>
     <script>
         tailwind.config = {
             theme: {
                 extend: {
                     colors: {
-                        forest: '#166534',
-                        'forest-dark': '#14532d',
-                        problue: '#1d4ed8',
-                        softbg: '#f3f4f6',
-                        charcoal: '#1f2937',
-                        alertred: '#dc2626',
-                        success: '#16a34a',
-                        warning: '#f59e0b',
+                        forest: '#2E7D32',
+                        'forest-dark': '#1B5E20',
+                        problue: '#1565C0',
+                        softbg: '#F5F7FA',
+                        charcoal: '#333333',
+                        success: '#4CAF50',
+                        warning: '#FFC107',
+                        alertred: '#F44336',
                     }
                 }
             }
         }
     </script>
+    <style>
+        [x-cloak] { display: none !important; }
+        .fixed.inset-0 { margin-top: 0 !important; }
+    </style>
 </head>
-<body class="bg-softbg text-charcoal min-h-screen flex flex-col lg:flex-row">
+<body class="bg-softbg text-charcoal font-sans antialiased" x-data="{ sidebarOpen: false }">
 
-    <!-- =================================================================== -->
-    <!-- DESKTOP SIDEBAR (Matches Admin Navigation Style)                    -->
-    <!-- =================================================================== -->
-    <aside class="hidden lg:flex lg:w-64 lg:flex-col lg:fixed lg:inset-y-0 bg-white border-r border-gray-200 z-30">
-        <!-- Brand Header -->
-        <div class="h-16 px-5 bg-forest text-white flex items-center gap-3 shrink-0">
-            <div class="w-8 h-8 rounded-full bg-white/15 flex items-center justify-center shrink-0">
-                <svg class="w-4 h-4 text-white" fill="none" stroke="currentColor" stroke-width="2.2" viewBox="0 0 24 24">
-                    <path stroke-linecap="round" stroke-linejoin="round" d="M12 8v4l3 3m6-3a9 9 0 11-18 0 9 9 0 0118 0z"/>
+@php
+    $navEmployee = \App\Models\Employee::where('user_id', auth()->id())->first();
+    $displayName = $navEmployee->full_name ?? auth()->user()->name;
+    $displayRole = $navEmployee->position ?? 'Employee';
+
+    $rawPhoto = $navEmployee->photo_path ?? $navEmployee->photo ?? null;
+    $photoUrl = $rawPhoto ? asset('storage/' . ltrim($rawPhoto, '/')) : null;
+
+    $nameParts = preg_split('/\s+/', trim((string) $displayName)) ?: [];
+    $initials  = strtoupper(
+        mb_substr($nameParts[0] ?? 'E', 0, 1) .
+        (count($nameParts) > 1 ? mb_substr(end($nameParts), 0, 1) : '')
+    );
+
+    $navItems = [
+        ['label' => 'My Dashboard',  'route' => 'employee.dashboard',  'icon' => 'dashboard'],
+        ['label' => 'My Schedule',   'route' => 'employee.schedule',   'icon' => 'schedules'],
+        ['label' => 'My Attendance', 'route' => 'employee.attendance', 'icon' => 'attendance'],
+    ];
+    if (\Illuminate\Support\Facades\Route::has('employee.settings')) {
+        $navItems[] = ['label' => 'Settings', 'route' => 'employee.settings', 'icon' => 'settings'];
+    }
+@endphp
+
+<div class="min-h-screen flex">
+
+    <!-- Mobile Backdrop -->
+    <div
+        x-show="sidebarOpen"
+        x-cloak
+        x-transition.opacity
+        @click="sidebarOpen = false"
+        class="fixed inset-0 bg-black/40 backdrop-blur-xs z-30 lg:hidden"
+    ></div>
+
+    <!-- Sidebar -->
+    <aside
+        :class="{ 'translate-x-0': sidebarOpen, '-translate-x-full': !sidebarOpen }"
+        class="fixed inset-y-0 left-0 z-40 w-64 bg-white border-r border-gray-200 flex flex-col transform -translate-x-full transition-transform duration-200 ease-in-out lg:translate-x-0 lg:static lg:inset-0"
+    >
+        <!-- Brand Header with WJA Sprout + Clock SVG -->
+        <div class="h-16 bg-forest text-white flex items-center justify-between px-4 shrink-0 shadow-xs">
+            <a href="{{ route('employee.dashboard') }}" class="flex items-center gap-3 min-w-0 group">
+                <div class="w-10 h-10 rounded-xl bg-white flex items-center justify-center shadow-sm shrink-0 group-hover:scale-105 transition-transform">
+                    <svg class="w-8 h-8" viewBox="0 0 64 64" fill="none" xmlns="http://www.w3.org/2000/svg">
+                        <circle cx="32" cy="34" r="26" stroke="#166534" stroke-width="2" stroke-dasharray="3 3" opacity="0.35"/>
+                        <path d="M32 22C32 14 25 9 18 11C19 17 25 21 32 22Z" fill="#16A34A"/>
+                        <path d="M32 22C32 14 39 9 46 11C45 17 39 21 32 22Z" fill="#22C55E"/>
+                        <path d="M32 22C29 14 29 7 32 4C35 7 35 14 32 22Z" fill="#15803D"/>
+                        <path d="M17 24C22 22 42 22 47 24L45 27C40 25.5 24 25.5 19 27L17 24Z" fill="#92400E"/>
+                        <path d="M15 28.5C21 26.8 43 26.8 49 28.5L48 31C42 29.5 22 29.5 16 31L15 28.5Z" fill="#78350F"/>
+                        <text x="32" y="42.5" text-anchor="middle" font-family="system-ui, -apple-system, sans-serif" font-weight="900" font-size="13.5" letter-spacing="0.5" fill="#166534">WJA</text>
+                        <path d="M16 45.5H48L45.5 52C44.5 54 42.5 55 40 55H24C21.5 55 19.5 54 18.5 52L16 45.5Z" fill="#78350F"/>
+                        <path d="M25 46L22 51M32 46V52.5M39 46L42 51M28.5 48.5L26 52.5M35.5 48.5L38 52.5" stroke="#FDE68A" stroke-width="1.3" stroke-linecap="round"/>
+                    </svg>
+                </div>
+
+                <div class="min-w-0 leading-tight">
+                    <span class="block text-base font-extrabold tracking-tight text-white truncate">
+                        WangjeeTime
+                    </span>
+                    <span class="block text-[10px] font-semibold uppercase tracking-wider text-emerald-100/90 truncate">
+                        Employee Portal
+                    </span>
+                </div>
+            </a>
+
+            <button
+                type="button"
+                @click="sidebarOpen = false"
+                aria-label="Close navigation"
+                class="lg:hidden p-1.5 rounded-lg text-white/80 hover:text-white hover:bg-forest-dark transition cursor-pointer"
+            >
+                <svg class="w-5 h-5" fill="none" stroke="currentColor" stroke-width="2.2" viewBox="0 0 24 24">
+                    <path stroke-linecap="round" stroke-linejoin="round" d="M6 18L18 6M6 6l12 12"/>
                 </svg>
-            </div>
-            <div>
-                <span class="font-extrabold text-base tracking-tight block leading-none">WangjeeTime</span>
-                <span class="text-[10px] text-white/80 block mt-0.5">Employee Portal</span>
-            </div>
+            </button>
         </div>
 
-        <!-- 4 Employee Login Options -->
-        <nav class="flex-1 px-3 py-4 space-y-1.5">
-            <a
-                href="{{ route('employee.dashboard') }}"
-                class="flex items-center gap-3 px-3.5 py-2.5 rounded-xl text-sm font-semibold transition
-                    {{ request()->routeIs('employee.dashboard') ? 'bg-forest text-white shadow-xs' : 'text-charcoal hover:bg-softbg' }}"
-            >
-                <svg class="w-4 h-4 shrink-0" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
-                    <path stroke-linecap="round" stroke-linejoin="round" d="M3 12l2-2m0 0l7-7 7 7M5 10v10a1 1 0 001 1h3m10-11l2 2m-2-2v10a1 1 0 01-1 1h-3m-6 0a1 1 0 001-1v-4a1 1 0 011-1h2a1 1 0 011 1v4a1 1 0 001 1m-6 0h6"/>
-                </svg>
-                <span>My Dashboard</span>
-            </a>
+        <!-- Navigation Links -->
+        <nav class="flex-1 overflow-y-auto px-3 py-4 space-y-1">
+            @foreach($navItems as $item)
+                @php $isActive = request()->routeIs($item['route'] . '*'); @endphp
+                <a
+                    href="{{ route($item['route']) }}"
+                    class="flex items-center gap-3 px-3.5 py-2.5 rounded-xl text-sm font-semibold transition
+                    {{ $isActive ? 'bg-forest text-white shadow-sm' : 'text-charcoal hover:bg-softbg hover:text-forest' }}"
+                >
+                    @switch($item['icon'])
+                        @case('dashboard')
+                            <svg class="w-4 h-4 shrink-0 {{ $isActive ? 'text-white' : 'text-gray-400' }}" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+                                <path stroke-linecap="round" stroke-linejoin="round" d="M3 12l2-2m0 0l7-7 7 7M5 10v10a1 1 0 001 1h3m10-11l2 2m-2-2v10a1 1 0 01-1 1h-3m-6 0a1 1 0 001-1v-4a1 1 0 011-1h2a1 1 0 011 1v4a1 1 0 001 1m-6 0h6"/>
+                            </svg>
+                            @break
+                        @case('schedules')
+                            <svg class="w-4 h-4 shrink-0 {{ $isActive ? 'text-white' : 'text-gray-400' }}" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+                                <path stroke-linecap="round" stroke-linejoin="round" d="M8 7V3m8 4V3m-9 8h10M5 21h14a2 2 0 002-2V7a2 2 0 00-2-2H5a2 2 0 00-2 2v12a2 2 0 002 2z"/>
+                            </svg>
+                            @break
+                        @case('attendance')
+                            <svg class="w-4 h-4 shrink-0 {{ $isActive ? 'text-white' : 'text-gray-400' }}" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+                                <path stroke-linecap="round" stroke-linejoin="round" d="M12 8v4l3 3m6-3a9 9 0 11-18 0 9 9 0 0118 0z"/>
+                            </svg>
+                            @break
+                        @case('settings')
+                            <svg class="w-4 h-4 shrink-0 {{ $isActive ? 'text-white' : 'text-gray-400' }}" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+                                <path stroke-linecap="round" stroke-linejoin="round" d="M10.325 4.317c.426-1.756 2.924-1.756 3.35 0a1.724 1.724 0 002.573 1.066c1.543-.94 3.31.826 2.37 2.37a1.724 1.724 0 001.065 2.572c1.756.426 1.756 2.924 0 3.35a1.724 1.724 0 00-1.066 2.573c.94 1.543-.826 3.31-2.37 2.37a1.724 1.724 0 00-2.572 1.065c-.426 1.756-2.924 1.756-3.35 0a1.724 1.724 0 00-2.573-1.066c-1.543.94-3.31-.826-2.37-2.37a1.724 1.724 0 00-1.065-2.572c-1.756-.426-1.756-2.924 0-3.35a1.724 1.724 0 001.066-2.573c-.94-1.543.826-3.31 2.37-2.37.996.608 2.296.07 2.572-1.065z"/>
+                                <path stroke-linecap="round" stroke-linejoin="round" d="M15 12a3 3 0 11-6 0 3 3 0 016 0z"/>
+                            </svg>
+                            @break
+                    @endswitch
 
-            <a
-                href="{{ route('employee.schedule') }}"
-                class="flex items-center gap-3 px-3.5 py-2.5 rounded-xl text-sm font-semibold transition
-                    {{ request()->routeIs('employee.schedule') ? 'bg-forest text-white shadow-xs' : 'text-charcoal hover:bg-softbg' }}"
-            >
-                <svg class="w-4 h-4 shrink-0" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
-                    <path stroke-linecap="round" stroke-linejoin="round" d="M8 7V3m8 4V3m-9 8h10M5 21h14a2 2 0 002-2V7a2 2 0 00-2-2H5a2 2 0 00-2 2v12a2 2 0 002 2z"/>
-                </svg>
-                <span>My Schedule</span>
-            </a>
-
-            <a
-                href="{{ route('employee.attendance') }}"
-                class="flex items-center gap-3 px-3.5 py-2.5 rounded-xl text-sm font-semibold transition
-                    {{ request()->routeIs('employee.attendance') ? 'bg-forest text-white shadow-xs' : 'text-charcoal hover:bg-softbg' }}"
-            >
-                <svg class="w-4 h-4 shrink-0" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
-                    <path stroke-linecap="round" stroke-linejoin="round" d="M9 5H7a2 2 0 00-2 2v12a2 2 0 002 2h10a2 2 0 002-2V7a2 2 0 00-2-2h-2M9 5a2 2 0 002 2h2a2 2 0 002-2M9 5a2 2 0 012-2h2a2 2 0 012 2m-6 9l2 2 4-4"/>
-                </svg>
-                <span>My Attendance</span>
-            </a>
-            <a
-    href="{{ route('employee.settings') }}"
-    class="flex items-center gap-3 px-3.5 py-2.5 rounded-xl text-sm font-semibold transition
-        {{ request()->routeIs('employee.settings') ? 'bg-forest text-white shadow-xs' : 'text-charcoal hover:bg-softbg' }}"
->
-    <svg class="w-5 h-5 shrink-0" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
-        <path stroke-linecap="round" stroke-linejoin="round" d="M10.325 4.317c.426-1.756 2.924-1.756 3.35 0a1.724 1.724 0 002.573 1.066c1.543-.94 3.31.826 2.37 2.37a1.724 1.724 0 001.065 2.572c1.756.426 1.756 2.924 0 3.35a1.724 1.724 0 00-1.066 2.573c.94 1.543-.826 3.31-2.37 2.37a1.724 1.724 0 00-2.572 1.065c-.426 1.756-2.924 1.756-3.35 0a1.724 1.724 0 00-2.573-1.066c-1.543.94-3.31-.826-2.37-2.37a1.724 1.724 0 00-1.065-2.572c-1.756-.426-1.756-2.924 0-3.35a1.724 1.724 0 001.066-2.573c-.94-1.543.826-3.31 2.37-2.37.996.608 2.296.07 2.572-1.065z"/>
-        <path stroke-linecap="round" stroke-linejoin="round" d="M15 12a3 3 0 11-6 0 3 3 0 016 0z"/>
-    </svg>
-    <span>Settings</span>
-</a>
+                    <span>{{ $item['label'] }}</span>
+                </a>
+            @endforeach
         </nav>
 
-        <!-- 4. Logout -->
-        <div class="p-3 border-t border-gray-200">
+        <!-- Employee Profile & Logout Footer -->
+        <div class="p-4 border-t border-gray-200 bg-softbg/40">
+            <div class="flex items-center gap-3 mb-3 px-1">
+                <div class="relative w-9 h-9 rounded-full bg-forest/15 text-forest font-extrabold text-xs flex items-center justify-center shrink-0 overflow-hidden border border-forest/20">
+                    <span>{{ $initials }}</span>
+                    @if($photoUrl)
+                        <img
+                            src="{{ $photoUrl }}"
+                            alt="{{ $displayName }}"
+                            onerror="this.remove()"
+                            class="absolute inset-0 w-full h-full object-cover"
+                        >
+                    @endif
+                </div>
+                <div class="min-w-0">
+                    <p class="text-sm font-bold text-charcoal truncate">{{ $displayName }}</p>
+                    <p class="text-xs text-gray-500 truncate">{{ $displayRole }}</p>
+                </div>
+            </div>
+
             <form method="POST" action="{{ route('logout') }}">
                 @csrf
                 <button
                     type="submit"
-                    class="w-full flex items-center gap-3 px-3.5 py-2.5 rounded-xl text-sm font-semibold text-alertred hover:bg-alertred/10 transition cursor-pointer"
+                    class="w-full flex items-center justify-center gap-2 px-3.5 py-2 rounded-xl text-sm font-semibold text-alertred bg-red-50 hover:bg-alertred hover:text-white transition cursor-pointer"
                 >
-                    <svg class="w-4 h-4 shrink-0" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+                    <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
                         <path stroke-linecap="round" stroke-linejoin="round" d="M17 16l4-4m0 0l-4-4m4 4H7m6 4v1a3 3 0 01-3 3H6a3 3 0 01-3-3V7a3 3 0 013-3h4a3 3 0 013 3v1"/>
                     </svg>
                     <span>Logout</span>
@@ -107,74 +183,36 @@
         </div>
     </aside>
 
-    <!-- =================================================================== -->
-    <!-- MOBILE HEADER & 4-OPTION NAVIGATION BAR                             -->
-    <!-- =================================================================== -->
-    <header class="lg:hidden bg-forest text-white shadow-sm sticky top-0 z-30">
-        <div class="px-4 py-3 flex items-center justify-between gap-2">
-            <div class="flex items-center gap-2">
-                <div class="w-8 h-8 rounded-full bg-white/15 flex items-center justify-center shrink-0">
-                    <svg class="w-4 h-4 text-white" fill="none" stroke="currentColor" stroke-width="2.2" viewBox="0 0 24 24">
-                        <path stroke-linecap="round" stroke-linejoin="round" d="M12 8v4l3 3m6-3a9 9 0 11-18 0 9 9 0 0118 0z"/>
+    <!-- Main Content Area -->
+    <div class="flex-1 flex flex-col min-w-0">
+        <!-- Top Header Bar -->
+        <header class="h-16 bg-white border-b border-gray-200 flex items-center justify-between px-4 sm:px-6 sticky top-0 z-20">
+            <div class="flex items-center gap-3">
+                <button
+                    type="button"
+                    @click="sidebarOpen = true"
+                    aria-label="Open navigation"
+                    class="lg:hidden p-2 rounded-lg text-charcoal hover:bg-softbg cursor-pointer"
+                >
+                    <svg class="w-6 h-6" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+                        <path stroke-linecap="round" stroke-linejoin="round" d="M4 6h16M4 12h16M4 18h16"/>
                     </svg>
-                </div>
-                <div>
-                    <span class="font-extrabold text-sm tracking-tight block leading-none">WangjeeTime</span>
-                    <span class="text-[10px] text-white/80 block mt-0.5">Employee Portal</span>
-                </div>
+                </button>
+                <h2 class="text-lg font-bold text-charcoal">@yield('page-title', 'My Dashboard')</h2>
             </div>
 
-            <form method="POST" action="{{ route('logout') }}">
-                @csrf
-                <button
-                    type="submit"
-                    class="px-3 py-1.5 rounded-lg bg-white/15 hover:bg-white/25 text-xs font-semibold transition cursor-pointer"
-                >
-                    Logout
-                </button>
-            </form>
-        </div>
-
-        <!-- Mobile Sub-Navigation Pills -->
-        <nav class="bg-white border-b border-gray-200 px-3 py-2 grid grid-cols-3 gap-1.5">
-            <a
-                href="{{ route('employee.dashboard') }}"
-                class="py-2 px-2 rounded-lg text-center text-xs font-semibold transition
-                    {{ request()->routeIs('employee.dashboard') ? 'bg-forest text-white shadow-xs' : 'bg-softbg text-charcoal' }}"
-            >
-                My Dashboard
-            </a>
-            <a
-                href="{{ route('employee.schedule') }}"
-                class="py-2 px-2 rounded-lg text-center text-xs font-semibold transition
-                    {{ request()->routeIs('employee.schedule') ? 'bg-forest text-white shadow-xs' : 'bg-softbg text-charcoal' }}"
-            >
-                My Schedule
-            </a>
-            <a
-                href="{{ route('employee.attendance') }}"
-                class="py-2 px-2 rounded-lg text-center text-xs font-semibold transition
-                    {{ request()->routeIs('employee.attendance') ? 'bg-forest text-white shadow-xs' : 'bg-softbg text-charcoal' }}"
-            >
-                My Attendance
-            </a>
-        </nav>
-    </header>
-
-    <!-- =================================================================== -->
-    <!-- MAIN PAGE CONTENT                                                   -->
-    <!-- =================================================================== -->
-    <div class="flex-1 lg:pl-64 flex flex-col min-w-0">
-        <!-- Desktop Top Header -->
-        <header class="hidden lg:flex h-16 bg-white border-b border-gray-200 px-8 items-center justify-between">
-            <h1 class="text-lg font-bold text-charcoal">@yield('page-title', 'My Dashboard')</h1>
-            <span class="text-xs text-gray-500">{{ now()->format('l, F d, Y') }}</span>
+            <div class="text-xs sm:text-sm text-gray-500 font-medium">
+                {{ now()->format('l, F j, Y') }}
+            </div>
         </header>
 
-        <main class="flex-1 max-w-5xl w-full mx-auto px-4 sm:px-6 lg:px-8 py-5 sm:py-7 space-y-5">
+        <!-- Page Body -->
+        <main class="flex-1 p-4 sm:p-6">
             @yield('content')
         </main>
     </div>
+
+</div>
 
 </body>
 </html>

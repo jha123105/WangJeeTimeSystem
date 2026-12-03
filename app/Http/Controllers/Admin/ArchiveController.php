@@ -4,7 +4,10 @@ namespace App\Http\Controllers\Admin;
 
 use App\Http\Controllers\Controller;
 use App\Models\Employee;
+use App\Models\User;
 use Illuminate\Http\Request;
+use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Facades\Schema;
 
 class ArchiveController extends Controller
 {
@@ -34,16 +37,58 @@ class ArchiveController extends Controller
     public function restore($id)
     {
         $employee = Employee::onlyTrashed()->findOrFail($id);
-        $employee->restore();
 
-        return back()->with('success', "{$employee->full_name} has been restored to active employees.");
+        DB::transaction(function () use ($employee) {
+            $employee->restore();
+
+            if (Schema::hasColumn('employees', 'is_active')) {
+                $employee->update(['is_active' => true]);
+            }
+            if (Schema::hasColumn('employees', 'status')) {
+                $employee->update(['status' => 'active']);
+            }
+
+            if ($employee->user_id) {
+                $user = Schema::hasColumn('users', 'deleted_at')
+                    ? User::withTrashed()->find($employee->user_id)
+                    : User::find($employee->user_id);
+
+                if ($user) {
+                    if (method_exists($user, 'restore') && $user->trashed()) {
+                        $user->restore();
+                    }
+                    if (Schema::hasColumn('users', 'is_active')) {
+                        $user->update(['is_active' => true]);
+                    }
+                    if (Schema::hasColumn('users', 'status')) {
+                        $user->update(['status' => 'active']);
+                    }
+                }
+            }
+        });
+
+        return back()->with('success', "{$employee->full_name} and their portal login account have been restored.");
     }
 
     public function forceDelete($id)
     {
         $employee = Employee::onlyTrashed()->findOrFail($id);
         $name     = $employee->full_name;
-        $employee->forceDelete();
+        $userId   = $employee->user_id;
+
+        DB::transaction(function () use ($employee, $userId) {
+            $employee->forceDelete();
+
+            if ($userId) {
+                $user = Schema::hasColumn('users', 'deleted_at')
+                    ? User::withTrashed()->find($userId)
+                    : User::find($userId);
+
+                if ($user && strtolower(trim((string) $user->role)) !== 'admin') {
+                    method_exists($user, 'forceDelete') ? $user->forceDelete() : $user->delete();
+                }
+            }
+        });
 
         return back()->with('success', "{$name} has been permanently deleted.");
     }

@@ -16,9 +16,16 @@
     $schedules         = $schedules ?? collect();
     $daysOfWeek        = ['Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday', 'Sunday'];
     $scheduleMap       = $schedules->keyBy(fn ($s) => strtolower($s->day_of_week));
+
+    $empName   = $employee->full_name ?? auth()->user()->name;
+    $nameParts = preg_split('/\s+/', trim((string) $empName)) ?: [];
+    $initials  = strtoupper(
+        mb_substr($nameParts[0] ?? 'E', 0, 1) .
+        (count($nameParts) > 1 ? mb_substr(end($nameParts), 0, 1) : '')
+    );
 @endphp
 
-<div class="space-y-6">
+<div x-data="{ showPin: false, qrZoomOpen: false }" class="space-y-6">
 
     <!-- Flash Banners -->
     @if(session('success'))
@@ -40,77 +47,137 @@
     @endif
 
     <!-- =================================================================== -->
-    <!-- EMPLOYEE PROFILE & TODAY'S STATUS HEADER                            -->
+    <!-- TOP SECTION: PROFILE STATUS + DIGITAL QR PASS                       -->
     <!-- =================================================================== -->
-    <div class="bg-white rounded-2xl shadow-sm border border-gray-200 p-5 sm:p-6 flex flex-col lg:flex-row lg:items-center lg:justify-between gap-5">
+    <div class="grid grid-cols-1 xl:grid-cols-12 gap-5">
 
-        <!-- Left: Employee Identity -->
-        <div class="flex items-center gap-4">
-            @if(!empty($employee?->photo_path))
-                <img
-                    src="{{ asset('storage/' . $employee->photo_path) }}"
-                    alt="{{ $employee->full_name }}"
-                    class="w-14 h-14 sm:w-16 sm:h-16 rounded-2xl object-cover border border-gray-200 shrink-0"
-                >
-            @else
-                <div class="w-14 h-14 sm:w-16 sm:h-16 rounded-2xl bg-forest text-white flex items-center justify-center font-extrabold text-xl shrink-0">
-                    {{ strtoupper(substr($employee->full_name ?? auth()->user()->name, 0, 1)) }}
+        <!-- Left (7 cols): Employee Profile & Today's Shift/Log -->
+        <div class="xl:col-span-7 bg-white rounded-2xl shadow-sm border border-gray-200 p-5 sm:p-6 flex flex-col justify-between gap-5">
+            <div class="flex items-center gap-4">
+                <div class="relative w-16 h-16 sm:w-18 sm:h-18 rounded-2xl bg-forest text-white flex items-center justify-center font-extrabold text-xl shrink-0 overflow-hidden border border-gray-200 shadow-xs">
+                    <span>{{ $initials }}</span>
+                    @if(!empty($employee?->photo_path))
+                        <img
+                            src="{{ asset('storage/' . ltrim($employee->photo_path, '/')) }}"
+                            alt="{{ $empName }}"
+                            onerror="this.remove()"
+                            class="absolute inset-0 w-full h-full object-cover"
+                        >
+                    @endif
                 </div>
-            @endif
 
-            <div class="min-w-0">
-                <div class="flex flex-wrap items-center gap-2">
-                    <h2 class="text-lg sm:text-xl font-extrabold text-charcoal truncate">
-                        {{ $employee->full_name ?? auth()->user()->name }}
-                    </h2>
-                    @if(!empty($employee?->qr_code))
-                        <span class="font-mono text-[11px] font-bold px-2.5 py-0.5 rounded-md bg-softbg border border-gray-200 text-charcoal">
-                            {{ $employee->qr_code }}
+                <div class="min-w-0 flex-1">
+                    <div class="flex flex-wrap items-center gap-2">
+                        <h2 class="text-lg sm:text-xl font-extrabold text-charcoal truncate">
+                            {{ $empName }}
+                        </h2>
+                        @if(!empty($employee?->qr_code))
+                            <span class="font-mono text-[11px] font-bold px-2.5 py-0.5 rounded-md bg-softbg border border-gray-200 text-charcoal">
+                                {{ $employee->qr_code }}
+                            </span>
+                        @endif
+                    </div>
+
+                    <p class="text-xs sm:text-sm text-gray-500 mt-0.5">
+                        {{ $employee->position ?? 'Staff Member' }}
+                    </p>
+
+                    @if(!empty($employee?->pin_code))
+                        <div class="mt-2 inline-flex items-center gap-2 px-2.5 py-1 rounded-lg bg-forest/10 border border-forest/20">
+                            <span class="text-[11px] font-semibold text-charcoal">Terminal PIN:</span>
+                            <span class="font-mono text-xs font-extrabold text-forest tracking-wider" x-text="showPin ? '{{ $employee->pin_code }}' : '••••'"></span>
+                            <button
+                                type="button"
+                                @click="showPin = !showPin"
+                                class="text-[11px] font-bold text-problue hover:underline cursor-pointer ml-1"
+                                x-text="showPin ? 'Hide' : 'Show'"
+                            ></button>
+                        </div>
+                    @endif
+                </div>
+            </div>
+
+            <!-- Today's Shift & Today's Log -->
+            <div class="grid grid-cols-1 sm:grid-cols-2 gap-3 pt-2 border-t border-gray-100">
+                <div class="bg-softbg border border-gray-200 rounded-xl px-4 py-3">
+                    <span class="block text-[10px] font-bold uppercase tracking-wider text-gray-400">Today's Shift ({{ now()->format('D') }})</span>
+                    @if($todaySchedule)
+                        <span class="block text-sm font-bold text-charcoal mt-0.5 font-mono">
+                            {{ \Carbon\Carbon::parse($todaySchedule->start_time)->format('h:i A') }} – {{ \Carbon\Carbon::parse($todaySchedule->end_time)->format('h:i A') }}
+                        </span>
+                    @else
+                        <span class="block text-sm font-bold text-gray-500 mt-0.5">Flexible / No Fixed Shift</span>
+                    @endif
+                </div>
+
+                <div class="bg-softbg border border-gray-200 rounded-xl px-4 py-3">
+                    <span class="block text-[10px] font-bold uppercase tracking-wider text-gray-400">Today's Attendance</span>
+                    @if(!$todayAttendance || !$todayAttendance->time_in)
+                        <span class="block text-sm font-bold text-gray-500 mt-0.5">Not Timed In Yet</span>
+                    @elseif(is_null($todayAttendance->time_out))
+                        <span class="block text-sm font-bold text-forest mt-0.5">
+                            Timed In at {{ \Carbon\Carbon::parse($todayAttendance->time_in)->format('h:i A') }}
+                        </span>
+                    @else
+                        <span class="block text-sm font-bold text-problue mt-0.5">
+                            {{ \Carbon\Carbon::parse($todayAttendance->time_in)->format('h:i A') }} – {{ \Carbon\Carbon::parse($todayAttendance->time_out)->format('h:i A') }}
                         </span>
                     @endif
                 </div>
-                <p class="text-xs sm:text-sm text-gray-500 mt-0.5">
-                    {{ $employee->position ?? 'Staff Member' }}
-                    @if(!empty($employee?->pin_code))
-                        <span class="mx-1.5 text-gray-300">&bull;</span>
-                        <span class="font-mono font-semibold text-forest">PIN: {{ $employee->pin_code }}</span>
-                    @endif
-                </p>
-                <p class="text-[11px] text-gray-400 mt-0.5">
-                    {{ now()->format('l, F j, Y') }}
-                </p>
             </div>
         </div>
 
-        <!-- Right: Today's Shift & Today's Log -->
-        <div class="flex flex-wrap items-stretch sm:items-center gap-2.5">
-            <!-- Today's Shift -->
-            <div class="bg-softbg border border-gray-200 rounded-xl px-3.5 py-2 flex-1 sm:flex-initial">
-                <span class="block text-[10px] font-bold uppercase tracking-wider text-gray-400">Today's Shift</span>
-                @if($todaySchedule)
-                    <span class="block text-xs font-bold text-charcoal mt-0.5 font-mono">
-                        {{ \Carbon\Carbon::parse($todaySchedule->start_time)->format('h:i A') }} – {{ \Carbon\Carbon::parse($todaySchedule->end_time)->format('h:i A') }}
-                    </span>
-                @else
-                    <span class="block text-xs font-bold text-gray-500 mt-0.5">Rest Day / No Shift</span>
+        <!-- Right (5 cols): My Digital QR Pass -->
+        <div class="xl:col-span-5 bg-gradient-to-br from-forest-dark via-forest to-emerald-700 text-white rounded-2xl shadow-sm p-5 sm:p-6 flex items-center justify-between gap-4 relative overflow-hidden">
+            <div class="absolute -right-10 -bottom-10 w-36 h-36 rounded-full bg-white/5 pointer-events-none"></div>
+
+            <div class="min-w-0 flex-1 space-y-2 relative z-10">
+                <span class="inline-block px-2.5 py-0.5 rounded-full bg-white/15 text-[10px] font-bold uppercase tracking-wider text-emerald-100">
+                    Digital ID Pass
+                </span>
+                <h3 class="text-base sm:text-lg font-extrabold leading-snug">
+                    My Attendance QR Code
+                </h3>
+                <p class="text-xs text-emerald-100/90 leading-relaxed">
+                    Present this QR code to the scanner upon arrival and departure.
+                </p>
+
+                @if(!empty($employee?->qr_code))
+                    <div class="pt-1 flex flex-wrap items-center gap-2">
+                        <button
+                            type="button"
+                            @click="qrZoomOpen = true"
+                            class="px-3.5 py-1.5 rounded-xl bg-white text-forest hover:bg-emerald-50 text-xs font-extrabold shadow-xs transition cursor-pointer inline-flex items-center gap-1.5"
+                        >
+                            <svg class="w-3.5 h-3.5" fill="none" stroke="currentColor" stroke-width="2.5" viewBox="0 0 24 24">
+                                <path stroke-linecap="round" stroke-linejoin="round" d="M21 21l-4.35-4.35M11 19a8 8 0 100-16 8 8 0 000 16zm0-11v6m-3-3h6"/>
+                            </svg>
+                            <span>Enlarge QR</span>
+                        </button>
+                    </div>
                 @endif
             </div>
 
-            <!-- Today's Attendance Log -->
-            <div class="bg-softbg border border-gray-200 rounded-xl px-3.5 py-2 flex-1 sm:flex-initial">
-                <span class="block text-[10px] font-bold uppercase tracking-wider text-gray-400">Today's Log</span>
-                @if(!$todayAttendance || !$todayAttendance->time_in)
-                    <span class="block text-xs font-bold text-gray-500 mt-0.5">Not Timed In</span>
-                @elseif(is_null($todayAttendance->time_out))
-                    <span class="block text-xs font-bold text-forest mt-0.5">
-                        In at {{ \Carbon\Carbon::parse($todayAttendance->time_in)->format('h:i A') }}
+            <!-- Scannable QR Code Frame -->
+            @if(!empty($employee?->qr_code))
+                <button
+                    type="button"
+                    @click="qrZoomOpen = true"
+                    title="Click to enlarge QR code"
+                    class="bg-white p-2.5 rounded-2xl shadow-md shrink-0 text-center group cursor-pointer hover:scale-105 transition-transform relative z-10"
+                >
+                    <div class="w-24 h-24 sm:w-28 sm:h-28 flex items-center justify-center">
+                        @if(class_exists(\SimpleSoftwareIO\QrCode\Facades\QrCode::class))
+                            {!! \SimpleSoftwareIO\QrCode\Facades\QrCode::size(104)->margin(0)->generate($employee->qr_code) !!}
+                        @else
+                            <span class="font-mono text-xs font-bold text-charcoal">{{ $employee->qr_code }}</span>
+                        @endif
+                    </div>
+                    <span class="block font-mono text-[10px] font-extrabold text-charcoal mt-1.5 tracking-tight">
+                        {{ $employee->qr_code }}
                     </span>
-                @else
-                    <span class="block text-xs font-bold text-problue mt-0.5">
-                        {{ \Carbon\Carbon::parse($todayAttendance->time_in)->format('h:i A') }} – {{ \Carbon\Carbon::parse($todayAttendance->time_out)->format('h:i A') }}
-                    </span>
-                @endif
-            </div>
+                </button>
+            @endif
         </div>
 
     </div>
@@ -250,6 +317,8 @@
                             <span class="inline-block px-2.5 py-0.5 rounded-full bg-alertred/15 text-alertred text-[11px] font-bold">Absent</span>
                         @elseif($status === 'undertime')
                             <span class="inline-block px-2.5 py-0.5 rounded-full bg-problue/15 text-problue text-[11px] font-bold">Undertime</span>
+                        @elseif($status === 'unscheduled')
+                            <span class="inline-block px-2.5 py-0.5 rounded-full bg-emerald-500/15 text-forest text-[11px] font-bold">Present</span>
                         @else
                             <span class="inline-block px-2.5 py-0.5 rounded-full bg-success/15 text-forest text-[11px] font-bold">On Time</span>
                         @endif
@@ -307,6 +376,8 @@
                                     <span class="px-2.5 py-1 rounded-full bg-alertred/15 text-alertred text-xs font-bold">Absent</span>
                                 @elseif($status === 'undertime')
                                     <span class="px-2.5 py-1 rounded-full bg-problue/15 text-problue text-xs font-bold">Undertime</span>
+                                @elseif($status === 'unscheduled')
+                                    <span class="px-2.5 py-1 rounded-full bg-emerald-500/15 text-forest text-xs font-bold">Present</span>
                                 @else
                                     <span class="px-2.5 py-1 rounded-full bg-success/15 text-forest text-xs font-bold">On Time</span>
                                 @endif
@@ -323,6 +394,59 @@
             </table>
         </div>
     </div>
+
+    <!-- =================================================================== -->
+    <!-- ENLARGE QR PASS MODAL (FOR SCANNING AT TERMINAL)                    -->
+    <!-- =================================================================== -->
+    @if(!empty($employee?->qr_code))
+        <div
+            x-show="qrZoomOpen"
+            x-cloak
+            class="fixed inset-0 !mt-0 z-50 flex items-center justify-center bg-black/60 backdrop-blur-xs p-4"
+            @keydown.escape.window="qrZoomOpen = false"
+        >
+            <div
+                @click.outside="qrZoomOpen = false"
+                class="bg-white rounded-3xl shadow-2xl border border-gray-200 w-full max-w-sm overflow-hidden text-center"
+            >
+                <div class="bg-forest text-white px-5 py-4 flex items-center justify-between">
+                    <div class="text-left">
+                        <p class="font-extrabold text-sm leading-none">WangjeeTime Digital Pass</p>
+                        <p class="text-[10px] text-emerald-100 uppercase tracking-wider mt-1">Wangjee Agribiotech</p>
+                    </div>
+                    <button
+                        type="button"
+                        @click="qrZoomOpen = false"
+                        class="w-8 h-8 rounded-full bg-white/15 hover:bg-white/25 text-white font-bold flex items-center justify-center cursor-pointer"
+                    >
+                        ✕
+                    </button>
+                </div>
+
+                <div class="p-6 space-y-4">
+                    <div>
+                        <p class="text-base font-extrabold text-charcoal">{{ $empName }}</p>
+                        <p class="text-xs font-semibold text-problue">{{ $employee->position ?? 'Staff Member' }}</p>
+                    </div>
+
+                    <div class="inline-block p-4 rounded-2xl bg-white border-2 border-forest/25 shadow-xs">
+                        @if(class_exists(\SimpleSoftwareIO\QrCode\Facades\QrCode::class))
+                            {!! \SimpleSoftwareIO\QrCode\Facades\QrCode::size(210)->margin(1)->generate($employee->qr_code) !!}
+                        @endif
+                    </div>
+
+                    <div>
+                        <span class="inline-block font-mono text-sm font-extrabold px-3.5 py-1 rounded-lg bg-softbg border border-gray-200 text-charcoal">
+                            {{ $employee->qr_code }}
+                        </span>
+                        <p class="text-[11px] text-gray-500 mt-2">
+                            Hold your phone steady in front of the attendance camera.
+                        </p>
+                    </div>
+                </div>
+            </div>
+        </div>
+    @endif
 
 </div>
 @endsection

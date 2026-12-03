@@ -9,6 +9,28 @@
     $search        = $search ?? trim((string) request()->get('search', ''));
     $activeCount   = $activeCount ?? \App\Models\Employee::count();
     $archivedCount = $archivedCount ?? \App\Models\Employee::onlyTrashed()->count();
+
+    $resolveAvatar = function ($emp) {
+        $rawPhoto = $emp->photo ?? $emp->photo_path ?? $emp->profile_photo ?? $emp->avatar ?? null;
+        $photoUrl = null;
+
+        if ($rawPhoto) {
+            if (\Illuminate\Support\Str::startsWith($rawPhoto, ['http://', 'https://', '/'])) {
+                $photoUrl = $rawPhoto;
+            } elseif (file_exists(public_path($rawPhoto))) {
+                $photoUrl = asset($rawPhoto);
+            } else {
+                $photoUrl = asset('storage/' . ltrim($rawPhoto, '/'));
+            }
+        }
+
+        $parts    = preg_split('/\s+/', trim((string) $emp->full_name)) ?: [];
+        $first    = mb_substr($parts[0] ?? 'E', 0, 1);
+        $last     = count($parts) > 1 ? mb_substr(end($parts), 0, 1) : '';
+        $initials = strtoupper($first . $last);
+
+        return [$photoUrl, $initials];
+    };
 @endphp
 
 <div x-data="employeeManager()" class="space-y-6">
@@ -118,29 +140,45 @@
     <!-- EMPLOYEE LIST CONTAINER -->
     <div class="bg-white rounded-2xl shadow-sm border border-gray-200 overflow-visible">
 
-        <!-- MOBILE VIEW: STACKED EMPLOYEE CARDS WITH 3-DOT MENU -->
+        <!-- MOBILE VIEW: STACKED EMPLOYEE CARDS WITH AVATAR & 3-DOT MENU -->
         <div class="md:hidden divide-y divide-gray-200">
             @forelse($employees as $emp)
+                @php [$photoUrl, $initials] = $resolveAvatar($emp); @endphp
                 <div class="p-4 flex items-start justify-between gap-3">
-                    <div class="min-w-0 flex-1 space-y-1.5">
-                        <div>
-                            <p class="font-bold text-sm text-charcoal truncate">{{ $emp->full_name }}</p>
-                            <p class="text-xs text-gray-500 truncate">{{ $emp->position }}</p>
-                            <p class="text-[11px] text-problue font-medium truncate">
-                                {{ $emp->user?->email ?? ($emp->email ?? 'No login email') }}
-                            </p>
+                    <div class="flex items-start gap-3 min-w-0 flex-1">
+                        <!-- Avatar / Initials -->
+                        <div class="relative w-11 h-11 rounded-full bg-forest/15 text-forest font-extrabold text-sm flex items-center justify-center shrink-0 overflow-hidden border border-forest/20 mt-0.5">
+                            <span>{{ $initials }}</span>
+                            @if($photoUrl)
+                                <img
+                                    src="{{ $photoUrl }}"
+                                    alt="{{ $emp->full_name }}"
+                                    onerror="this.remove()"
+                                    class="absolute inset-0 w-full h-full object-cover"
+                                >
+                            @endif
                         </div>
 
-                        <div class="flex flex-wrap items-center gap-2 pt-0.5">
-                            <span class="font-mono text-[11px] font-bold px-2 py-0.5 rounded bg-softbg border border-gray-200 text-charcoal">
-                                {{ $emp->qr_code }}
-                            </span>
-                            <span class="font-mono text-[11px] font-bold px-2 py-0.5 rounded bg-success/10 text-forest">
-                                PIN: {{ $emp->pin_code }}
-                            </span>
-                            @if($emp->contact_number)
-                                <span class="text-[11px] text-gray-400">{{ $emp->contact_number }}</span>
-                            @endif
+                        <div class="min-w-0 flex-1 space-y-1.5">
+                            <div>
+                                <p class="font-bold text-sm text-charcoal truncate">{{ $emp->full_name }}</p>
+                                <p class="text-xs text-gray-500 truncate">{{ $emp->position }}</p>
+                                <p class="text-[11px] text-problue font-medium truncate">
+                                    {{ $emp->user?->email ?? ($emp->email ?? 'No login email') }}
+                                </p>
+                            </div>
+
+                            <div class="flex flex-wrap items-center gap-2 pt-0.5">
+                                <span class="font-mono text-[11px] font-bold px-2 py-0.5 rounded bg-softbg border border-gray-200 text-charcoal">
+                                    {{ $emp->qr_code }}
+                                </span>
+                                <span class="font-mono text-[11px] font-bold px-2 py-0.5 rounded bg-success/10 text-forest">
+                                    PIN: {{ $emp->pin_code }}
+                                </span>
+                                @if($emp->contact_number)
+                                    <span class="text-[11px] text-gray-400">{{ $emp->contact_number }}</span>
+                                @endif
+                            </div>
                         </div>
                     </div>
 
@@ -179,7 +217,9 @@
                                         position: {{ \Illuminate\Support\Js::from($emp->position) }},
                                         email: {{ \Illuminate\Support\Js::from($emp->user?->email ?? ($emp->email ?? '')) }},
                                         contact_number: {{ \Illuminate\Support\Js::from($emp->contact_number ?? '') }},
-                                        date_hired: '{{ $emp->date_hired ? \Carbon\Carbon::parse($emp->date_hired)->format('Y-m-d') : '' }}'
+                                        date_hired: '{{ $emp->date_hired ? \Carbon\Carbon::parse($emp->date_hired)->format('Y-m-d') : '' }}',
+                                        photo_url: {{ \Illuminate\Support\Js::from($photoUrl) }},
+                                        initials: {{ \Illuminate\Support\Js::from($initials) }}
                                     })"
                                     class="w-full px-3.5 py-2 text-xs font-semibold text-charcoal hover:bg-softbg flex items-center gap-2.5 cursor-pointer"
                                 >
@@ -242,7 +282,7 @@
             @endforelse
         </div>
 
-        <!-- DESKTOP VIEW: EMPLOYEES TABLE WITH 3-DOT DROPDOWN -->
+        <!-- DESKTOP VIEW: EMPLOYEES TABLE WITH AVATAR & 3-DOT DROPDOWN -->
         <div class="hidden md:block overflow-visible">
             <table class="w-full text-left border-collapse">
                 <thead>
@@ -258,12 +298,30 @@
                 </thead>
                 <tbody class="divide-y divide-gray-100 text-sm text-charcoal">
                     @forelse($employees as $emp)
+                        @php [$photoUrl, $initials] = $resolveAvatar($emp); @endphp
                         <tr class="hover:bg-softbg/60 transition">
                             <td class="px-5 py-3.5 whitespace-nowrap">
-                                <p class="font-bold">{{ $emp->full_name }}</p>
-                                @if($emp->contact_number)
-                                    <p class="text-xs text-gray-400">{{ $emp->contact_number }}</p>
-                                @endif
+                                <div class="flex items-center gap-3">
+                                    <!-- Profile Photo or Initials Avatar -->
+                                    <div class="relative w-10 h-10 rounded-full bg-forest/15 text-forest font-extrabold text-xs flex items-center justify-center shrink-0 overflow-hidden border border-forest/20">
+                                        <span>{{ $initials }}</span>
+                                        @if($photoUrl)
+                                            <img
+                                                src="{{ $photoUrl }}"
+                                                alt="{{ $emp->full_name }}"
+                                                onerror="this.remove()"
+                                                class="absolute inset-0 w-full h-full object-cover"
+                                            >
+                                        @endif
+                                    </div>
+
+                                    <div>
+                                        <p class="font-bold text-charcoal">{{ $emp->full_name }}</p>
+                                        @if($emp->contact_number)
+                                            <p class="text-xs text-gray-400">{{ $emp->contact_number }}</p>
+                                        @endif
+                                    </div>
+                                </div>
                             </td>
                             <td class="px-5 py-3.5 text-gray-600">{{ $emp->position }}</td>
                             <td class="px-5 py-3.5 text-xs text-problue font-medium">
@@ -314,7 +372,9 @@
                                                     position: {{ \Illuminate\Support\Js::from($emp->position) }},
                                                     email: {{ \Illuminate\Support\Js::from($emp->user?->email ?? ($emp->email ?? '')) }},
                                                     contact_number: {{ \Illuminate\Support\Js::from($emp->contact_number ?? '') }},
-                                                    date_hired: '{{ $emp->date_hired ? \Carbon\Carbon::parse($emp->date_hired)->format('Y-m-d') : '' }}'
+                                                    date_hired: '{{ $emp->date_hired ? \Carbon\Carbon::parse($emp->date_hired)->format('Y-m-d') : '' }}',
+                                                    photo_url: {{ \Illuminate\Support\Js::from($photoUrl) }},
+                                                    initials: {{ \Illuminate\Support\Js::from($initials) }}
                                                 })"
                                                 class="w-full px-3.5 py-2 text-xs font-semibold text-charcoal hover:bg-softbg flex items-center gap-2.5 cursor-pointer"
                                             >
@@ -395,7 +455,7 @@
     <div
         x-show="addModal.open"
         x-cloak
-        class="fixed inset-0 z-50 flex items-center justify-center bg-black/50 p-4"
+        class="fixed inset-0 !mt-0 z-50 flex items-center justify-center bg-black/50 backdrop-blur-xs p-4"
         @keydown.escape.window="addModal.open = false"
     >
         <div
@@ -505,12 +565,26 @@
 
                 <div>
                     <label class="block text-xs font-semibold text-charcoal mb-1">Profile Photo (Optional)</label>
-                    <input
-                        type="file"
-                        name="photo"
-                        accept="image/*"
-                        class="w-full text-xs text-gray-600 file:mr-3 file:py-2 file:px-3 file:rounded-lg file:border-0 file:text-xs file:font-semibold file:bg-forest/10 file:text-forest"
-                    >
+                    <div class="flex items-center gap-3">
+                        <div class="w-11 h-11 rounded-full bg-forest/10 text-forest font-bold text-xs flex items-center justify-center shrink-0 overflow-hidden border border-forest/20">
+                            <template x-if="addModal.previewUrl">
+                                <img :src="addModal.previewUrl" alt="Preview" class="w-full h-full object-cover">
+                            </template>
+                            <template x-if="!addModal.previewUrl">
+                                <svg class="w-5 h-5" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+                                    <path stroke-linecap="round" stroke-linejoin="round" d="M16 7a4 4 0 11-8 0 4 4 0 018 0zM12 14a7 7 0 00-7 7h14a7 7 0 00-7-7z"/>
+                                </svg>
+                            </template>
+                        </div>
+
+                        <input
+                            type="file"
+                            name="photo"
+                            accept="image/*"
+                            @change="previewFile($event, 'add')"
+                            class="w-full text-xs text-gray-600 file:mr-3 file:py-2 file:px-3.5 file:rounded-xl file:border-0 file:text-xs file:font-semibold file:bg-forest/10 file:text-forest hover:file:bg-forest/20 cursor-pointer"
+                        >
+                    </div>
                 </div>
 
                 <div class="flex items-center justify-end gap-2.5 pt-3 border-t border-gray-100">
@@ -523,7 +597,7 @@
                     </button>
                     <button
                         type="submit"
-                        class="px-5 py-2 bg-forest hover:bg-forest-dark text-white text-xs sm:text-sm font-semibold rounded-xl shadow-sm transition cursor-pointer"
+                        class="px-5 py-2 bg-forest hover:bg-forest-dark text-white text-xs sm:text-sm font-bold rounded-xl shadow-sm transition cursor-pointer"
                     >
                         Save Employee
                     </button>
@@ -538,7 +612,7 @@
     <div
         x-show="editModal.open"
         x-cloak
-        class="fixed inset-0 z-50 flex items-center justify-center bg-black/50 p-4"
+        class="fixed inset-0 !mt-0 z-50 flex items-center justify-center bg-black/50 backdrop-blur-xs p-4"
         @keydown.escape.window="editModal.open = false"
     >
         <div
@@ -546,9 +620,17 @@
             class="bg-white rounded-2xl shadow-xl border border-gray-200 w-full max-w-lg max-h-[90vh] overflow-y-auto p-5 sm:p-6 space-y-4"
         >
             <div class="flex items-center justify-between border-b border-gray-100 pb-3">
-                <div>
-                    <h3 class="text-base font-bold text-charcoal">Edit Employee Details</h3>
-                    <p class="text-xs text-gray-500">Update profile information, login email, or set a new password.</p>
+                <div class="flex items-center gap-3">
+                    <div class="relative w-10 h-10 rounded-full bg-forest/15 text-forest font-extrabold text-xs flex items-center justify-center shrink-0 overflow-hidden border border-forest/20">
+                        <span x-text="editModal.initials"></span>
+                        <template x-if="editModal.previewUrl || editModal.photo_url">
+                            <img :src="editModal.previewUrl || editModal.photo_url" alt="Avatar" class="absolute inset-0 w-full h-full object-cover">
+                        </template>
+                    </div>
+                    <div>
+                        <h3 class="text-base font-bold text-charcoal">Edit Employee Details</h3>
+                        <p class="text-xs text-gray-500" x-text="editModal.full_name"></p>
+                    </div>
                 </div>
                 <button type="button" @click="editModal.open = false" class="text-gray-400 hover:text-charcoal text-lg font-bold cursor-pointer">
                     ✕
@@ -594,6 +676,17 @@
                     >
                 </div>
 
+                <div>
+                    <label class="block text-xs font-semibold text-charcoal mb-1">Reset Password (Leave blank to keep current)</label>
+                    <input
+                        type="password"
+                        name="password"
+                        minlength="6"
+                        placeholder="New password (optional)"
+                        class="w-full px-3.5 py-2 bg-softbg border border-gray-300 rounded-xl text-sm text-charcoal"
+                    >
+                </div>
+
                 <div class="grid grid-cols-1 sm:grid-cols-2 gap-3.5">
                     <div>
                         <label class="block text-xs font-semibold text-charcoal mb-1">Contact Number</label>
@@ -601,6 +694,7 @@
                             type="text"
                             name="contact_number"
                             x-model="editModal.contact_number"
+                            placeholder="09XX-XXX-XXXX"
                             class="w-full px-3.5 py-2 bg-softbg border border-gray-300 rounded-xl text-sm text-charcoal"
                         >
                     </div>
@@ -618,32 +712,13 @@
                 </div>
 
                 <div>
-                    <label class="block text-xs font-semibold text-charcoal mb-1">New Password (Leave blank to keep current)</label>
-                    <div class="relative">
-                        <input
-                            :type="editModal.showPassword ? 'text' : 'password'"
-                            name="password"
-                            x-model="editModal.password"
-                            minlength="6"
-                            placeholder="Enter new password to reset"
-                            class="w-full px-3.5 py-2 pr-16 bg-softbg border border-gray-300 rounded-xl text-sm text-charcoal"
-                        >
-                        <button
-                            type="button"
-                            @click="editModal.showPassword = !editModal.showPassword"
-                            class="absolute right-3 top-1/2 -translate-y-1/2 text-xs font-semibold text-gray-500 hover:text-charcoal cursor-pointer"
-                            x-text="editModal.showPassword ? 'Hide' : 'Show'"
-                        ></button>
-                    </div>
-                </div>
-
-                <div>
-                    <label class="block text-xs font-semibold text-charcoal mb-1">Replace Photo (Optional)</label>
+                    <label class="block text-xs font-semibold text-charcoal mb-1">Update Profile Photo (Optional)</label>
                     <input
                         type="file"
                         name="photo"
                         accept="image/*"
-                        class="w-full text-xs text-gray-600 file:mr-3 file:py-2 file:px-3 file:rounded-lg file:border-0 file:text-xs file:font-semibold file:bg-problue/10 file:text-problue"
+                        @change="previewFile($event, 'edit')"
+                        class="w-full text-xs text-gray-600 file:mr-3 file:py-2 file:px-3.5 file:rounded-xl file:border-0 file:text-xs file:font-semibold file:bg-forest/10 file:text-forest hover:file:bg-forest/20 cursor-pointer"
                     >
                 </div>
 
@@ -657,7 +732,7 @@
                     </button>
                     <button
                         type="submit"
-                        class="px-5 py-2 bg-problue hover:bg-blue-700 text-white text-xs sm:text-sm font-semibold rounded-xl shadow-sm transition cursor-pointer"
+                        class="px-5 py-2 bg-forest hover:bg-forest-dark text-white text-xs sm:text-sm font-bold rounded-xl shadow-sm transition cursor-pointer"
                     >
                         Save Changes
                     </button>
@@ -667,19 +742,16 @@
     </div>
 
     <!-- =================================================================== -->
-    <!-- MODAL 3: CUSTOM ARCHIVE CONFIRMATION DIALOG (TC-EMP-08)             -->
+    <!-- MODAL 3: ARCHIVE EMPLOYEE CONFIRMATION                              -->
     <!-- =================================================================== -->
     <div
         x-show="archiveModal.open"
         x-cloak
-        class="fixed inset-0 z-50 flex items-center justify-center bg-black/50 backdrop-blur-xs p-4"
+        class="fixed inset-0 !mt-0 z-50 flex items-center justify-center bg-black/50 backdrop-blur-xs p-4"
         @keydown.escape.window="archiveModal.open = false"
     >
         <div
             @click.outside="archiveModal.open = false"
-            x-transition:enter="transition ease-out duration-150"
-            x-transition:enter-start="opacity-0 scale-95"
-            x-transition:enter-end="opacity-100 scale-100"
             class="bg-white rounded-2xl shadow-2xl border border-gray-200 w-full max-w-md p-5 sm:p-6 space-y-4"
         >
             <div class="flex items-start gap-3.5">
@@ -689,23 +761,12 @@
                     </svg>
                 </div>
                 <div class="min-w-0 flex-1">
-                    <h3 class="text-base font-extrabold text-charcoal">Archive Employee Account?</h3>
-                    <p class="text-xs text-gray-500 mt-0.5">
-                        You are about to archive <strong class="text-charcoal" x-text="archiveModal.full_name"></strong>
-                        (<span class="font-mono" x-text="archiveModal.qr_code"></span>).
+                    <h3 class="text-base font-extrabold text-charcoal">Archive Employee?</h3>
+                    <p class="text-xs text-gray-500 mt-1">
+                        <strong class="text-charcoal" x-text="archiveModal.full_name"></strong>
+                        (<span class="font-mono" x-text="archiveModal.qr_code"></span>) will be deactivated and blocked from scanning in, while keeping their historical attendance records intact.
                     </p>
                 </div>
-            </div>
-
-            <div class="p-3.5 rounded-xl bg-softbg border border-gray-200 text-xs text-gray-600 space-y-1.5">
-                <p class="flex items-center gap-2">
-                    <span class="text-alertred font-bold">&bull;</span>
-                    <span>Portal login and QR/PIN scanning access will be <strong>revoked immediately</strong>.</span>
-                </p>
-                <p class="flex items-center gap-2">
-                    <span class="text-forest font-bold">&bull;</span>
-                    <span>Historical attendance records remain preserved and you can restore this employee anytime under <strong>Archives</strong>.</span>
-                </p>
             </div>
 
             <form method="POST" :action="archiveModal.archiveUrl" class="flex items-center justify-end gap-2.5 pt-2">
@@ -721,19 +782,15 @@
                 </button>
                 <button
                     type="submit"
-                    class="px-5 py-2 bg-alertred hover:bg-red-700 text-white text-xs sm:text-sm font-semibold rounded-xl shadow-sm transition cursor-pointer"
+                    class="px-5 py-2 bg-alertred hover:bg-red-700 text-white text-xs sm:text-sm font-bold rounded-xl shadow-sm transition cursor-pointer"
                 >
-                    Yes, Archive Employee
+                    Yes, Archive Staff
                 </button>
             </form>
         </div>
     </div>
 
 </div>
-
-<style>
-    [x-cloak] { display: none !important; }
-</style>
 
 <script>
     function employeeManager() {
@@ -742,6 +799,7 @@
                 open: false,
                 password: '',
                 showPassword: false,
+                previewUrl: null,
             },
             editModal: {
                 open: false,
@@ -751,8 +809,9 @@
                 email: '',
                 contact_number: '',
                 date_hired: '',
-                password: '',
-                showPassword: false,
+                photo_url: null,
+                initials: '',
+                previewUrl: null,
             },
             archiveModal: {
                 open: false,
@@ -761,26 +820,40 @@
                 position: '',
                 qr_code: '',
             },
+
             openAddModal() {
                 this.addModal = {
                     open: true,
                     password: '',
                     showPassword: false,
+                    previewUrl: null,
                 };
             },
+
             openEditModal(data) {
                 this.editModal = {
                     open: true,
-                    password: '',
-                    showPassword: false,
+                    previewUrl: null,
                     ...data,
                 };
             },
+
             openArchiveModal(data) {
                 this.archiveModal = {
                     open: true,
                     ...data,
                 };
+            },
+
+            previewFile(event, target) {
+                const file = event.target.files?.[0];
+                if (!file) return;
+                const url = URL.createObjectURL(file);
+                if (target === 'add') {
+                    this.addModal.previewUrl = url;
+                } else {
+                    this.editModal.previewUrl = url;
+                }
             },
         };
     }
