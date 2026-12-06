@@ -36,7 +36,8 @@ class ScheduleController extends Controller
             ->orderBy('full_name')
             ->get();
 
-        $daysOfWeek = ['Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday', 'Sunday'];
+        // Wangjee Agribiotech Operating Days: Monday to Saturday (Sunday removed)
+        $daysOfWeek = ['Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday'];
         $weekStart  = Carbon::now()->startOfWeek(Carbon::MONDAY);
 
         $weekDaysMeta = collect($daysOfWeek)->map(function ($day, $idx) use ($weekStart) {
@@ -47,16 +48,17 @@ class ScheduleController extends Controller
                 'date_label'  => $date->format('M d'),
                 'is_today'    => $date->isToday(),
                 'is_tomorrow' => $date->isTomorrow(),
-                'is_sunday'   => $day === 'Sunday',
             ];
         })->values()->all();
 
         $todayName = Carbon::now()->format('l');
-        $todayScheduledCount = $allEmployees->filter(function ($emp) use ($todayName) {
-            return $emp->schedules->contains(
-                fn ($s) => strtolower($s->day_of_week) === strtolower($todayName)
-            );
-        })->count();
+        $todayScheduledCount = in_array($todayName, $daysOfWeek, true)
+            ? $allEmployees->filter(function ($emp) use ($todayName) {
+                return $emp->schedules->contains(
+                    fn ($s) => strtolower($s->day_of_week) === strtolower($todayName)
+                );
+            })->count()
+            : 0;
 
         return view('admin.schedules.index', compact(
             'employees',
@@ -73,6 +75,7 @@ class ScheduleController extends Controller
     {
         $mode        = $request->input('mode', 'daily_dispatch');
         $hasGraceCol = Schema::hasColumn('schedules', 'grace_period_minutes');
+        $validDays   = 'Monday,Tuesday,Wednesday,Thursday,Friday,Saturday';
 
         // =====================================================================
         // MODE 1: SINGLE CELL QUICK EDIT
@@ -80,7 +83,7 @@ class ScheduleController extends Controller
         if ($mode === 'single_cell') {
             $validated = $request->validate([
                 'employee_id'          => ['required', 'exists:employees,id'],
-                'day_of_week'          => ['required', 'in:Monday,Tuesday,Wednesday,Thursday,Friday,Saturday,Sunday'],
+                'day_of_week'          => ['required', "in:{$validDays}"],
                 'is_rest'              => ['nullable', 'boolean'],
                 'start_time'           => ['required_unless:is_rest,1', 'nullable'],
                 'end_time'             => ['required_unless:is_rest,1', 'nullable', 'after:start_time'],
@@ -130,7 +133,7 @@ class ScheduleController extends Controller
         }
 
         // =====================================================================
-        // MODE 2: PER-EMPLOYEE FULL WEEK EDITOR
+        // MODE 2: PER-EMPLOYEE FULL WEEK EDITOR (MON–SAT)
         // =====================================================================
         if ($mode === 'employee_week') {
             $validated = $request->validate([
@@ -141,7 +144,7 @@ class ScheduleController extends Controller
 
             $employee  = Employee::findOrFail($validated['employee_id']);
             $graceMins = (int) ($validated['grace_period_minutes'] ?? 15);
-            $daysList  = ['Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday', 'Sunday'];
+            $daysList  = ['Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday'];
 
             foreach ($daysList as $day) {
                 $dayInput = $validated['week'][$day] ?? [];
@@ -185,17 +188,17 @@ class ScheduleController extends Controller
             AttendanceRuleEngine::recalculateTodayForEmployee($employee->id);
 
             return $this->redirectToIndex()
-                ->with('success', "Saved full weekly schedule for {$employee->full_name}.");
+                ->with('success', "Saved Mon–Sat schedule for {$employee->full_name}.");
         }
 
         // =====================================================================
-        // MODE 3: DAILY DISPATCH / BULK ASSIGN
+        // MODE 3: DAILY DISPATCH / BULK ASSIGN (MON–SAT)
         // =====================================================================
         $validated = $request->validate([
             'employee_ids'         => ['required', 'array', 'min:1'],
             'employee_ids.*'       => ['exists:employees,id'],
             'days'                 => ['required', 'array', 'min:1'],
-            'days.*'               => ['in:Monday,Tuesday,Wednesday,Thursday,Friday,Saturday,Sunday'],
+            'days.*'               => ["in:{$validDays}"],
             'start_time'           => ['required'],
             'end_time'             => ['required', 'after:start_time'],
             'grace_period_minutes' => ['nullable', 'integer', 'min:0', 'max:120'],
@@ -203,8 +206,8 @@ class ScheduleController extends Controller
         ], [
             'employee_ids.required' => 'Select at least one employee for this shift.',
             'employee_ids.min'      => 'Select at least one employee for this shift.',
-            'days.required'         => 'Select at least one day.',
-            'days.min'              => 'Select at least one day.',
+            'days.required'         => 'Select at least one operating day (Mon–Sat).',
+            'days.min'              => 'Select at least one operating day (Mon–Sat).',
             'end_time.after'        => 'Shift end time must be later than start time.',
         ]);
 
@@ -239,7 +242,6 @@ class ScheduleController extends Controller
             }
         });
 
-        // Recalculate today's attendance for all active employees
         Employee::pluck('id')->each(
             fn ($empId) => AttendanceRuleEngine::recalculateTodayForEmployee((int) $empId)
         );
@@ -255,6 +257,7 @@ class ScheduleController extends Controller
     {
         $copyMode    = $request->input('copy_mode', 'day');
         $hasGraceCol = Schema::hasColumn('schedules', 'grace_period_minutes');
+        $validDays   = 'Monday,Tuesday,Wednesday,Thursday,Friday,Saturday';
 
         // =====================================================================
         // COPY MODE A: CLEAR WEEK OR SINGLE EMPLOYEE SCHEDULE
@@ -281,13 +284,13 @@ class ScheduleController extends Controller
         }
 
         // =====================================================================
-        // COPY MODE B: COPY ONE DAY'S CREW TO OTHER DAY(S)
+        // COPY MODE B: COPY ONE DAY'S CREW TO OTHER DAY(S) (MON–SAT)
         // =====================================================================
         if ($copyMode === 'day') {
             $validated = $request->validate([
-                'source_day'    => ['required', 'in:Monday,Tuesday,Wednesday,Thursday,Friday,Saturday,Sunday'],
+                'source_day'    => ['required', "in:{$validDays}"],
                 'target_days'   => ['required', 'array', 'min:1'],
-                'target_days.*' => ['in:Monday,Tuesday,Wednesday,Thursday,Friday,Saturday,Sunday', 'different:source_day'],
+                'target_days.*' => ["in:{$validDays}", 'different:source_day'],
             ], [
                 'source_day.required'  => 'Select a source day to copy from.',
                 'target_days.required' => 'Select at least one target day to copy onto.',
@@ -346,7 +349,9 @@ class ScheduleController extends Controller
         ]);
 
         $sourceEmployee  = Employee::findOrFail($validated['source_employee_id']);
-        $sourceSchedules = Schedule::where('employee_id', $sourceEmployee->id)->get();
+        $sourceSchedules = Schedule::where('employee_id', $sourceEmployee->id)
+            ->whereIn('day_of_week', ['Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday'])
+            ->get();
 
         if ($sourceSchedules->isEmpty()) {
             return $this->redirectToIndex()

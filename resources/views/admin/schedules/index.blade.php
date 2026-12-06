@@ -6,15 +6,24 @@
 @section('content')
 @php
     $search              = $search ?? trim((string) request()->get('search', ''));
-    $daysOfWeek          = $daysOfWeek ?? ['Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday', 'Sunday'];
+    $daysOfWeek          = ['Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday'];
     $allEmployees        = $allEmployees ?? $employees;
     $todayName           = $todayName ?? now()->format('l');
     $tomorrowName        = now()->addDay()->format('l');
+    $todayIsOperating    = in_array($todayName, $daysOfWeek, true);
+    $tomorrowIsOperating = in_array($tomorrowName, $daysOfWeek, true);
+    $defaultDispatchDays = $todayIsOperating ? [$todayName] : ['Monday'];
     $todayScheduledCount = $todayScheduledCount ?? 0;
     $allIds              = $allEmployees->pluck('id')->map(fn ($id) => (string) $id)->values()->all();
 
+    $searchableStaff = $allEmployees->map(fn ($emp) => [
+        'id'       => (string) $emp->id,
+        'name'     => mb_strtolower((string) $emp->full_name),
+        'position' => mb_strtolower((string) ($emp->position ?? '')),
+    ])->values()->all();
+
     $weekStart = now()->startOfWeek(\Carbon\Carbon::MONDAY);
-    $weekDaysMeta = $weekDaysMeta ?? collect($daysOfWeek)->map(function ($day, $idx) use ($weekStart) {
+    $weekDaysMeta = collect($daysOfWeek)->map(function ($day, $idx) use ($weekStart) {
         $date = $weekStart->copy()->addDays($idx);
         return [
             'name'        => $day,
@@ -22,7 +31,6 @@
             'date_label'  => $date->format('M d'),
             'is_today'    => $date->isToday(),
             'is_tomorrow' => $date->isTomorrow(),
-            'is_sunday'   => $day === 'Sunday',
         ];
     })->values()->all();
 
@@ -41,31 +49,34 @@
 
 <div x-data="dailyScheduleBoard({
     allIds: {{ \Illuminate\Support\Js::from($allIds) }},
-    todayName: '{{ $todayName }}',
-    tomorrowName: '{{ $tomorrowName }}'
-})" class="space-y-5">
+    searchableStaff: {{ \Illuminate\Support\Js::from($searchableStaff) }},
+    daysOfWeek: {{ \Illuminate\Support\Js::from($daysOfWeek) }},
+    todayName: '{{ $todayIsOperating ? $todayName : 'Monday' }}',
+    tomorrowName: '{{ $tomorrowIsOperating ? $tomorrowName : 'Monday' }}',
+    defaultDispatchDays: {{ \Illuminate\Support\Js::from($defaultDispatchDays) }}
+})" class="space-y-4 sm:space-y-5">
 
     <!-- Flash Banners -->
     @if(session('success'))
-        <div class="p-4 rounded-xl bg-success text-white shadow-sm flex items-center gap-3">
-            <svg class="w-6 h-6 shrink-0" fill="none" stroke="currentColor" stroke-width="2.5" viewBox="0 0 24 24">
+        <div class="p-3.5 sm:p-4 rounded-xl bg-success text-white shadow-sm flex items-center gap-3">
+            <svg class="w-5 h-5 sm:w-6 sm:h-6 shrink-0" fill="none" stroke="currentColor" stroke-width="2.5" viewBox="0 0 24 24">
                 <path stroke-linecap="round" stroke-linejoin="round" d="M5 13l4 4L19 7"/>
             </svg>
-            <span class="font-semibold text-sm sm:text-base">{{ session('success') }}</span>
+            <span class="font-semibold text-xs sm:text-base">{{ session('success') }}</span>
         </div>
     @endif
 
     @if(session('error'))
-        <div class="p-4 rounded-xl bg-alertred text-white shadow-sm flex items-center gap-3">
-            <svg class="w-6 h-6 shrink-0" fill="none" stroke="currentColor" stroke-width="2.5" viewBox="0 0 24 24">
+        <div class="p-3.5 sm:p-4 rounded-xl bg-alertred text-white shadow-sm flex items-center gap-3">
+            <svg class="w-5 h-5 sm:w-6 sm:h-6 shrink-0" fill="none" stroke="currentColor" stroke-width="2.5" viewBox="0 0 24 24">
                 <path stroke-linecap="round" stroke-linejoin="round" d="M12 9v2m0 4h.01M10.29 3.86l-7.4 12.82A2 2 0 004.62 19.5h14.76a2 2 0 001.73-2.82l-7.4-12.82a2 2 0 00-3.42 0z"/>
             </svg>
-            <span class="font-semibold text-sm sm:text-base">{{ session('error') }}</span>
+            <span class="font-semibold text-xs sm:text-base">{{ session('error') }}</span>
         </div>
     @endif
 
     @if($errors->any())
-        <div class="p-4 rounded-xl bg-alertred text-white shadow-sm">
+        <div class="p-3.5 sm:p-4 rounded-xl bg-alertred text-white shadow-sm">
             <ul class="list-disc list-inside text-xs sm:text-sm space-y-0.5">
                 @foreach($errors->all() as $error)
                     <li>{{ $error }}</li>
@@ -74,33 +85,42 @@
         </div>
     @endif
 
-    <!-- =================================================================== -->
+ <!-- =================================================================== -->
     <!-- CONTEXT BANNER: OPERATING HOURS & TODAY'S DISPATCH SUMMARY          -->
     <!-- =================================================================== -->
-    <div class="bg-white rounded-2xl shadow-sm border border-gray-200 p-4 sm:p-5 flex flex-col lg:flex-row lg:items-center lg:justify-between gap-4">
-        <div class="flex flex-wrap items-center gap-3">
-            <div class="px-3.5 py-2 rounded-xl bg-forest/10 border border-forest/20">
-                <span class="block text-[10px] font-bold uppercase tracking-wider text-forest">On Duty Today ({{ $todayName }})</span>
-                <span class="text-sm sm:text-base font-extrabold text-charcoal">
-                    {{ $todayScheduledCount }} <span class="text-xs font-semibold text-gray-500">/ {{ $allEmployees->count() }} Active Staff</span>
+    <div class="bg-white rounded-2xl shadow-sm border border-gray-200 p-3.5 sm:p-5 flex flex-col lg:flex-row lg:items-center lg:justify-between gap-3 sm:gap-4">
+        <div class="grid grid-cols-2 sm:flex sm:flex-wrap items-stretch gap-2.5 sm:gap-3">
+            <div class="px-3 sm:px-3.5 py-2.5 rounded-xl bg-forest/10 border border-forest/20 flex flex-col justify-center">
+                <span class="block text-[10px] font-bold uppercase tracking-wider text-forest truncate">
+                    {{ $todayIsOperating ? "Duty Today ({$todayName})" : "Today ({$todayName})" }}
                 </span>
+                @if($todayIsOperating)
+                    <span class="text-sm sm:text-base font-extrabold text-charcoal mt-0.5 leading-snug">
+                        {{ $todayScheduledCount }} <span class="text-[11px] sm:text-xs font-semibold text-gray-500">/ {{ $allEmployees->count() }} Staff</span>
+                    </span>
+                @else
+                    <span class="text-xs sm:text-sm font-extrabold text-gray-600 mt-0.5 leading-snug">Rest Day</span>
+                @endif
             </div>
 
-            <div class="px-3.5 py-2 rounded-xl bg-softbg border border-gray-200">
-                <span class="block text-[10px] font-bold uppercase tracking-wider text-gray-400">Standard Operations</span>
-                <span class="text-xs sm:text-sm font-bold text-charcoal">Mon–Sat &bull; 7:00 AM – 4:30 PM</span>
+            <div class="px-3 sm:px-3.5 py-2.5 rounded-xl bg-softbg border border-gray-200 flex flex-col justify-center">
+                <span class="block text-[10px] font-bold uppercase tracking-wider text-gray-400 truncate">Operating Hours</span>
+                <span class="text-xs sm:text-sm font-bold text-charcoal mt-0.5 leading-snug">
+                    Mon–Sat <span class="text-gray-400">&bull;</span> <span class="whitespace-nowrap">7AM–4:30PM</span>
+                </span>
             </div>
         </div>
 
-        <p class="text-xs text-gray-500">
-            <strong class="text-charcoal">Tip:</strong> Click any day cell in the grid below to quickly assign, edit, or set a Rest Day.
+        <p class="text-[11px] sm:text-xs text-gray-500">
+            <strong class="text-charcoal">Tip:</strong> Tap any day cell (Mon–Sat) to assign, edit, or set a Rest Day.
         </p>
     </div>
+    
 
     <!-- =================================================================== -->
     <!-- SEARCH & FLEXIBLE DAILY DISPATCH TOOLBAR                            -->
     <!-- =================================================================== -->
-    <div class="bg-white rounded-2xl shadow-sm border border-gray-200 p-4 sm:p-5 flex flex-col xl:flex-row xl:items-center xl:justify-between gap-4">
+    <div class="bg-white rounded-2xl shadow-sm border border-gray-200 p-3.5 sm:p-5 flex flex-col xl:flex-row xl:items-center xl:justify-between gap-3 sm:gap-4">
 
         <!-- Search Form -->
         <form method="GET" action="{{ $schedulesIndexUrl }}" class="flex items-center gap-2 w-full xl:w-auto">
@@ -130,13 +150,13 @@
             </button>
         </form>
 
-        <!-- Dispatch & Roster Actions -->
-        <div class="flex flex-wrap items-center gap-2.5">
+        <!-- Dispatch & Roster Actions (Mobile-Optimized Grid -> Flex on Desktop) -->
+        <div class="grid grid-cols-2 sm:flex sm:flex-wrap items-center gap-2 sm:gap-2.5">
             <!-- Primary: Set Daily Roster -->
             <button
                 type="button"
-                @click="openDispatchModal([todayName])"
-                class="flex-1 sm:flex-initial justify-center px-4 py-2.5 bg-forest hover:bg-forest-dark text-white text-xs sm:text-sm font-bold rounded-xl shadow-sm transition cursor-pointer inline-flex items-center gap-1.5"
+                @click="openDispatchModal(defaultDispatchDays)"
+                class="col-span-2 sm:col-span-1 justify-center px-4 py-2.5 bg-forest hover:bg-forest-dark text-white text-xs sm:text-sm font-bold rounded-xl shadow-sm transition cursor-pointer inline-flex items-center gap-1.5"
             >
                 <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2.5" viewBox="0 0 24 24">
                     <path stroke-linecap="round" stroke-linejoin="round" d="M12 4v16m8-8H4"/>
@@ -148,9 +168,9 @@
             <button
                 type="button"
                 @click="openCopyDayModal()"
-                class="flex-1 sm:flex-initial justify-center px-3.5 py-2.5 bg-softbg hover:bg-gray-200 border border-gray-300 text-charcoal text-xs sm:text-sm font-semibold rounded-xl transition cursor-pointer inline-flex items-center gap-1.5"
+                class="justify-center px-3.5 py-2.5 bg-softbg hover:bg-gray-200 border border-gray-300 text-charcoal text-xs sm:text-sm font-semibold rounded-xl transition cursor-pointer inline-flex items-center gap-1.5"
             >
-                <svg class="w-4 h-4 text-problue" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+                <svg class="w-4 h-4 text-problue shrink-0" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
                     <path stroke-linecap="round" stroke-linejoin="round" d="M8 16H6a2 2 0 01-2-2V6a2 2 0 012-2h8a2 2 0 012 2v2m-6 12h8a2 2 0 002-2v-8a2 2 0 00-2-2h-8a2 2 0 00-2 2v8a2 2 0 002 2z"/>
                 </svg>
                 <span>Copy Day</span>
@@ -160,9 +180,9 @@
             <button
                 type="button"
                 @click="openClearModal(null, 'All Employees')"
-                class="px-3.5 py-2.5 bg-softbg hover:bg-alertred/10 border border-gray-300 hover:border-alertred/30 text-gray-600 hover:text-alertred text-xs sm:text-sm font-semibold rounded-xl transition cursor-pointer inline-flex items-center gap-1.5"
+                class="justify-center px-3.5 py-2.5 bg-softbg hover:bg-alertred/10 border border-gray-300 hover:border-alertred/30 text-gray-600 hover:text-alertred text-xs sm:text-sm font-semibold rounded-xl transition cursor-pointer inline-flex items-center gap-1.5"
             >
-                <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+                <svg class="w-4 h-4 shrink-0" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
                     <path stroke-linecap="round" stroke-linejoin="round" d="M19 7l-.867 12.142A2 2 0 0116.138 21H7.862a2 2 0 01-1.995-1.858L5 7m5 4v6m4-6v6m1-10V4a1 1 0 00-1-1h-4a1 1 0 00-1 1v3M4 7h16"/>
                 </svg>
                 <span>Clear Week</span>
@@ -171,15 +191,53 @@
     </div>
 
     <!-- =================================================================== -->
-    <!-- INTERACTIVE WEEKLY DISPATCH GRID (CLICK ANY CELL TO EDIT)           -->
+    <!-- MOBILE DAY FILTER BAR (FOCUS SINGLE DAY OR VIEW FULL MON–SAT WEEK)  -->
+    <!-- =================================================================== -->
+    <div class="lg:hidden bg-white rounded-2xl shadow-sm border border-gray-200 p-2.5">
+        <div class="flex items-center gap-1.5 overflow-x-auto no-scrollbar">
+            <button
+                type="button"
+                @click="mobileDayFilter = 'all'"
+                :class="mobileDayFilter === 'all'
+                    ? 'bg-forest text-white shadow-xs'
+                    : 'bg-softbg text-charcoal hover:bg-gray-200'"
+                class="px-3 py-1.5 rounded-xl text-xs font-bold whitespace-nowrap transition cursor-pointer shrink-0"
+            >
+                All Week
+            </button>
+
+            @foreach($weekDaysMeta as $meta)
+                <button
+                    type="button"
+                    @click="mobileDayFilter = '{{ $meta['name'] }}'"
+                    :class="mobileDayFilter === '{{ $meta['name'] }}'
+                        ? 'bg-forest text-white shadow-xs'
+                        : 'bg-softbg text-charcoal hover:bg-gray-200'"
+                    class="px-3 py-1.5 rounded-xl text-xs font-bold whitespace-nowrap transition cursor-pointer shrink-0 inline-flex items-center gap-1"
+                >
+                    <span>{{ $meta['short'] }}</span>
+                    @if($meta['is_today'])
+                        <span
+                            class="w-1.5 h-1.5 rounded-full"
+                            :class="mobileDayFilter === '{{ $meta['name'] }}' ? 'bg-white' : 'bg-forest'"
+                        ></span>
+                    @endif
+                </button>
+            @endforeach
+        </div>
+    </div>
+
+    <!-- =================================================================== -->
+    <!-- INTERACTIVE WEEKLY DISPATCH GRID (MONDAY – SATURDAY ONLY)           -->
     <!-- =================================================================== -->
     <div class="bg-white rounded-2xl shadow-sm border border-gray-200 overflow-visible">
 
-        <!-- MOBILE VIEW: STACKED EMPLOYEE CARDS WITH TAPPABLE DAY TILES -->
+        <!-- MOBILE VIEW: STACKED EMPLOYEE CARDS WITH COMPACT 3x2 GRID OR DAY FOCUS -->
         <div class="lg:hidden divide-y divide-gray-200">
             @forelse($employees as $emp)
                 @php
                     $empSchedules = $emp->schedules->keyBy(fn ($s) => strtolower($s->day_of_week));
+                    $assignedCount = collect($daysOfWeek)->filter(fn ($d) => $empSchedules->has(strtolower($d)))->count();
                     $weekPayload = [];
                     foreach ($daysOfWeek as $d) {
                         $s = $empSchedules->get(strtolower($d));
@@ -190,11 +248,17 @@
                         ];
                     }
                 @endphp
-                <div class="p-4 space-y-3">
-                    <div class="flex items-start justify-between gap-3">
+                <div class="p-3.5 sm:p-4 space-y-2.5">
+                    <!-- Employee Header -->
+                    <div class="flex items-center justify-between gap-2">
                         <div class="min-w-0">
-                            <p class="font-bold text-sm text-charcoal truncate">{{ $emp->full_name }}</p>
-                            <p class="text-xs text-gray-500">{{ $emp->position }}</p>
+                            <div class="flex items-center gap-2">
+                                <p class="font-bold text-sm text-charcoal truncate">{{ $emp->full_name }}</p>
+                                <span class="px-2 py-0.5 rounded-full text-[10px] font-bold shrink-0 {{ $assignedCount > 0 ? 'bg-forest/10 text-forest' : 'bg-gray-100 text-gray-500' }}">
+                                    {{ $assignedCount }}/6d
+                                </span>
+                            </div>
+                            <p class="text-[11px] text-gray-500 truncate">{{ $emp->position }}</p>
                         </div>
 
                         <!-- Horizontal 3-Dots Dropdown -->
@@ -227,7 +291,7 @@
                                     })"
                                     class="w-full px-3.5 py-2 text-xs font-semibold text-charcoal hover:bg-softbg flex items-center gap-2 cursor-pointer"
                                 >
-                                    <span>Edit Full Week (Mon–Sun)</span>
+                                    <span>Edit Full Week (Mon–Sat)</span>
                                 </button>
                                 <button
                                     type="button"
@@ -248,8 +312,8 @@
                         </div>
                     </div>
 
-                    <!-- Tappable Day Tiles -->
-                    <div class="grid grid-cols-2 sm:grid-cols-4 gap-2">
+                    <!-- MODE A: ALL WEEK COMPACT 3x2 MON–SAT GRID -->
+                    <div x-show="mobileDayFilter === 'all'" class="grid grid-cols-3 gap-1.5">
                         @foreach($weekDaysMeta as $meta)
                             @php
                                 $day  = $meta['name'];
@@ -262,69 +326,101 @@
                                     employee_name: {{ \Illuminate\Support\Js::from($emp->full_name) }},
                                     day_of_week: '{{ $day }}',
                                     date_label: '{{ $meta['date_label'] }}',
-                                    has_shift: {{ $slot ? 'true' : 'false' }},
+                                    is_rest: {{ $slot ? 'false' : 'true' }},
                                     start_time: '{{ $slot ? \Carbon\Carbon::parse($slot->start_time)->format('H:i') : '07:00' }}',
                                     end_time: '{{ $slot ? \Carbon\Carbon::parse($slot->end_time)->format('H:i') : '16:30' }}',
                                     grace_period_minutes: {{ (int) ($slot?->grace_period_minutes ?? 15) }}
                                 })"
-                                class="p-2.5 rounded-xl border text-left transition cursor-pointer
-                                    {{ $slot
-                                        ? ($meta['is_today'] ? 'bg-forest text-white border-forest shadow-xs' : 'bg-success/10 border-forest/25 hover:border-forest')
-                                        : ($meta['is_today'] ? 'bg-forest/5 border-forest/40 border-dashed' : 'bg-softbg border-gray-200/80 hover:border-gray-400') }}"
+                                class="p-2 rounded-xl border text-left transition cursor-pointer
+                                {{ $meta['is_today'] ? 'ring-2 ring-forest/35 ' : '' }}
+                                {{ $slot ? 'bg-forest/5 border-forest/25 active:bg-forest/15' : 'bg-softbg/70 border-gray-200 active:bg-gray-200' }}"
                             >
-                                <div class="flex items-center justify-between">
-                                    <span class="text-[10px] font-extrabold uppercase {{ ($slot && $meta['is_today']) ? 'text-white/90' : ($meta['is_today'] ? 'text-forest' : 'text-gray-500') }}">
-                                        {{ $meta['short'] }} &bull; {{ $meta['date_label'] }}
+                                <div class="flex items-center justify-between gap-1">
+                                    <span class="text-[10px] font-extrabold uppercase {{ $meta['is_today'] ? 'text-forest' : 'text-gray-600' }}">
+                                        {{ $meta['short'] }}
                                     </span>
-                                    @if($meta['is_today'])
-                                        <span class="text-[9px] font-bold uppercase px-1.5 py-0.2 rounded {{ $slot ? 'bg-white/20 text-white' : 'bg-forest text-white' }}">
-                                            Today
-                                        </span>
-                                    @endif
+                                    <span class="text-[9px] text-gray-400 font-mono">{{ $meta['date_label'] }}</span>
                                 </div>
 
                                 @if($slot)
-                                    <p class="font-mono text-[11px] font-bold mt-1 {{ $meta['is_today'] ? 'text-white' : 'text-forest' }}">
-                                        {{ \Carbon\Carbon::parse($slot->start_time)->format('g:iA') }}–{{ \Carbon\Carbon::parse($slot->end_time)->format('g:iA') }}
+                                    <p class="font-mono text-[11px] font-extrabold text-charcoal mt-1 leading-tight">
+                                        {{ \Carbon\Carbon::parse($slot->start_time)->format('g:i A') }}
+                                    </p>
+                                    <p class="font-mono text-[10px] text-gray-500 leading-tight mt-0.5">
+                                        {{ \Carbon\Carbon::parse($slot->end_time)->format('g:i A') }}
                                     </p>
                                 @else
-                                    <p class="text-[11px] font-medium mt-1 {{ $meta['is_today'] ? 'text-forest' : 'text-gray-400' }}">
-                                        {{ $meta['is_sunday'] ? 'Closed / Rest' : '+ Set Shift' }}
-                                    </p>
+                                    <p class="text-[11px] font-medium text-gray-400 mt-1.5">Rest</p>
                                 @endif
                             </button>
                         @endforeach
                     </div>
+
+                    <!-- MODE B: SINGLE SELECTED DAY FULL-WIDTH ACTION BAR -->
+                    @foreach($weekDaysMeta as $meta)
+                        @php
+                            $day  = $meta['name'];
+                            $slot = $empSchedules->get(strtolower($day));
+                        @endphp
+                        <button
+                            type="button"
+                            x-show="mobileDayFilter === '{{ $day }}'"
+                            x-cloak
+                            @click="openCellModal({
+                                employee_id: '{{ $emp->id }}',
+                                employee_name: {{ \Illuminate\Support\Js::from($emp->full_name) }},
+                                day_of_week: '{{ $day }}',
+                                date_label: '{{ $meta['date_label'] }}',
+                                is_rest: {{ $slot ? 'false' : 'true' }},
+                                start_time: '{{ $slot ? \Carbon\Carbon::parse($slot->start_time)->format('H:i') : '07:00' }}',
+                                end_time: '{{ $slot ? \Carbon\Carbon::parse($slot->end_time)->format('H:i') : '16:30' }}',
+                                grace_period_minutes: {{ (int) ($slot?->grace_period_minutes ?? 15) }}
+                            })"
+                            class="w-full px-3.5 py-2.5 rounded-xl border flex items-center justify-between gap-2 transition cursor-pointer
+                            {{ $slot ? 'bg-forest/10 border-forest/30 text-charcoal' : 'bg-softbg border-dashed border-gray-300 text-gray-500' }}"
+                        >
+                            <div class="flex items-center gap-2">
+                                <span class="text-xs font-extrabold uppercase {{ $meta['is_today'] ? 'text-forest' : 'text-gray-600' }}">
+                                    {{ $meta['short'] }} ({{ $meta['date_label'] }})
+                                </span>
+                                @if($slot)
+                                    <span class="font-mono text-xs font-bold text-forest">
+                                        {{ \Carbon\Carbon::parse($slot->start_time)->format('g:i A') }} – {{ \Carbon\Carbon::parse($slot->end_time)->format('g:i A') }}
+                                    </span>
+                                @else
+                                    <span class="text-xs font-medium text-gray-400">Rest Day</span>
+                                @endif
+                            </div>
+                            <span class="text-[11px] font-bold {{ $slot ? 'text-forest' : 'text-problue' }}">
+                                {{ $slot ? 'Edit' : '+ Assign' }}
+                            </span>
+                        </button>
+                    @endforeach
                 </div>
             @empty
-                <div class="px-5 py-10 text-center text-sm text-gray-500">
+                <div class="px-5 py-12 text-center text-sm text-gray-500">
                     No active employees found.
                 </div>
             @endforelse
         </div>
 
-        <!-- DESKTOP VIEW: INTERACTIVE ROSTER MATRIX -->
-        <div class="hidden lg:block overflow-visible">
+        <!-- DESKTOP VIEW: 6-DAY WEEKLY SCHEDULE TABLE (MON–SAT) -->
+        <div class="hidden lg:block overflow-x-auto">
             <table class="w-full text-left border-collapse">
                 <thead>
-                    <tr class="bg-gray-50 border-b border-gray-200 text-xs text-charcoal">
-                        <th class="px-4 py-3 font-extrabold uppercase tracking-wider">Employee</th>
+                    <tr class="bg-gray-50 border-b border-gray-200 text-xs uppercase tracking-wider text-charcoal font-bold">
+                        <th class="px-5 py-3.5 min-w-[210px]">Employee</th>
                         @foreach($weekDaysMeta as $meta)
-                            <th class="px-2 py-3 text-center {{ $meta['is_today'] ? 'bg-forest/10 border-x border-forest/20' : ($meta['is_sunday'] ? 'bg-gray-100/70' : '') }}">
+                            <th class="px-3 py-3.5 text-center min-w-[130px] {{ $meta['is_today'] ? 'bg-forest/10 text-forest' : '' }}">
                                 <div class="flex flex-col items-center">
-                                    <span class="font-extrabold uppercase tracking-wider {{ $meta['is_today'] ? 'text-forest' : 'text-charcoal' }}">
-                                        {{ $meta['short'] }}
-                                        @if($meta['is_today'])
-                                            <span class="ml-1 px-1.5 py-0.5 rounded bg-forest text-white text-[9px]">TODAY</span>
-                                        @endif
-                                    </span>
-                                    <span class="text-[11px] font-medium {{ $meta['is_today'] ? 'text-forest' : 'text-gray-400' }}">
-                                        {{ $meta['date_label'] }}
+                                    <span>{{ $meta['short'] }}</span>
+                                    <span class="text-[10px] font-mono font-normal {{ $meta['is_today'] ? 'text-forest font-bold' : 'text-gray-400' }}">
+                                        {{ $meta['date_label'] }} {{ $meta['is_today'] ? '• Today' : '' }}
                                     </span>
                                 </div>
                             </th>
                         @endforeach
-                        <th class="px-4 py-3 text-right font-extrabold uppercase tracking-wider w-14">More</th>
+                        <th class="px-4 py-3.5 text-right w-16">Actions</th>
                     </tr>
                 </thead>
                 <tbody class="divide-y divide-gray-100 text-sm text-charcoal">
@@ -341,18 +437,20 @@
                                 ];
                             }
                         @endphp
-                        <tr class="hover:bg-softbg/40 transition">
-                            <td class="px-4 py-3 whitespace-nowrap">
+                        <tr class="hover:bg-softbg/50 transition">
+                            <!-- Employee Name & Position -->
+                            <td class="px-5 py-3.5">
                                 <p class="font-bold text-charcoal">{{ $emp->full_name }}</p>
                                 <p class="text-xs text-gray-500">{{ $emp->position }}</p>
                             </td>
 
+                            <!-- Monday to Saturday Cells -->
                             @foreach($weekDaysMeta as $meta)
                                 @php
                                     $day  = $meta['name'];
                                     $slot = $empSchedules->get(strtolower($day));
                                 @endphp
-                                <td class="px-1.5 py-2.5 text-center align-middle {{ $meta['is_today'] ? 'bg-forest/5 border-x border-forest/15' : ($meta['is_sunday'] ? 'bg-gray-50/70' : '') }}">
+                                <td class="px-2.5 py-3 text-center {{ $meta['is_today'] ? 'bg-forest/[0.03]' : '' }}">
                                     <button
                                         type="button"
                                         @click="openCellModal({
@@ -360,38 +458,38 @@
                                             employee_name: {{ \Illuminate\Support\Js::from($emp->full_name) }},
                                             day_of_week: '{{ $day }}',
                                             date_label: '{{ $meta['date_label'] }}',
-                                            has_shift: {{ $slot ? 'true' : 'false' }},
+                                            is_rest: {{ $slot ? 'false' : 'true' }},
                                             start_time: '{{ $slot ? \Carbon\Carbon::parse($slot->start_time)->format('H:i') : '07:00' }}',
                                             end_time: '{{ $slot ? \Carbon\Carbon::parse($slot->end_time)->format('H:i') : '16:30' }}',
                                             grace_period_minutes: {{ (int) ($slot?->grace_period_minutes ?? 15) }}
                                         })"
-                                        title="Click to edit {{ $emp->full_name }}'s {{ $day }} shift"
-                                        class="group w-full py-1.5 px-2 rounded-xl border transition cursor-pointer inline-flex items-center justify-center
-                                            {{ $slot
-                                                ? ($meta['is_today']
-                                                    ? 'bg-forest hover:bg-forest-dark text-white border-forest font-mono text-[11px] font-bold shadow-xs'
-                                                    : 'bg-success/10 hover:bg-success/20 text-forest border-forest/25 font-mono text-[11px] font-bold')
-                                                : 'bg-transparent hover:bg-white border-transparent hover:border-gray-300 text-gray-300 hover:text-charcoal text-xs' }}"
+                                        class="w-full px-2.5 py-2 rounded-xl border text-center transition cursor-pointer
+                                        {{ $slot
+                                            ? 'bg-forest/10 border-forest/25 hover:bg-forest/20 text-charcoal'
+                                            : 'bg-gray-50/80 border-gray-200/80 hover:bg-gray-100 text-gray-400' }}"
                                     >
                                         @if($slot)
-                                            <span>
-                                                {{ \Carbon\Carbon::parse($slot->start_time)->format('g:iA') }}–{{ \Carbon\Carbon::parse($slot->end_time)->format('g:iA') }}
+                                            <span class="block font-mono text-xs font-extrabold text-forest">
+                                                {{ \Carbon\Carbon::parse($slot->start_time)->format('g:i A') }}
+                                            </span>
+                                            <span class="block font-mono text-[11px] text-gray-600">
+                                                {{ \Carbon\Carbon::parse($slot->end_time)->format('g:i A') }}
                                             </span>
                                         @else
-                                            <span class="group-hover:hidden">&mdash;</span>
-                                            <span class="hidden group-hover:inline text-[11px] font-semibold text-problue">+ Shift</span>
+                                            <span class="block text-xs font-medium py-1.5">Rest Day</span>
                                         @endif
                                     </button>
                                 </td>
                             @endforeach
 
-                            <td class="px-4 py-3 text-right whitespace-nowrap">
-                                <div x-data="{ open: false }" @keydown.escape.window="open = false" class="relative inline-block text-left">
+                            <!-- Row Actions 3-Dots -->
+                            <td class="px-4 py-3.5 text-right">
+                                <div x-data="{ open: false }" @keydown.escape.window="open = false" class="relative inline-block">
                                     <button
                                         type="button"
                                         @click="open = !open"
-                                        aria-label="Employee schedule actions"
-                                        class="p-2 rounded-lg text-gray-500 hover:text-charcoal hover:bg-gray-100 focus:outline-none focus:ring-2 focus:ring-forest/30 transition cursor-pointer"
+                                        aria-label="Row schedule actions"
+                                        class="p-2 rounded-lg text-gray-500 hover:text-charcoal hover:bg-gray-100 transition cursor-pointer"
                                     >
                                         <svg class="w-5 h-5" fill="currentColor" viewBox="0 0 20 20">
                                             <path d="M6 10a2 2 0 11-4 0 2 2 0 014 0zM12 10a2 2 0 11-4 0 2 2 0 014 0zM16 12a2 2 0 100-4 2 2 0 000 4z"/>
@@ -403,7 +501,7 @@
                                         x-cloak
                                         @click.outside="open = false"
                                         class="absolute right-0 z-40 w-52 rounded-xl bg-white shadow-lg border border-gray-200 py-1.5 text-left
-                                               {{ ($loop->remaining < 2 && $loop->count > 2) ? 'bottom-full mb-1.5 origin-bottom-right' : 'top-full mt-1.5 origin-top-right' }}"
+                                               {{ ($loop->remaining < 2 && $loop->count > 2) ? 'bottom-full mb-1.5' : 'top-full mt-1.5' }}"
                                     >
                                         <button
                                             type="button"
@@ -413,35 +511,23 @@
                                                 grace_period_minutes: {{ (int) ($emp->schedules->first()?->grace_period_minutes ?? 15) }},
                                                 week: {{ \Illuminate\Support\Js::from($weekPayload) }}
                                             })"
-                                            class="w-full px-3.5 py-2 text-xs font-semibold text-charcoal hover:bg-softbg flex items-center gap-2.5 cursor-pointer"
+                                            class="w-full px-3.5 py-2 text-xs font-semibold text-charcoal hover:bg-softbg flex items-center gap-2 cursor-pointer"
                                         >
-                                            <svg class="w-4 h-4 text-forest" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
-                                                <path stroke-linecap="round" stroke-linejoin="round" d="M8 7V3m8 4V3m-9 8h10M5 21h14a2 2 0 002-2V7a2 2 0 00-2-2H5a2 2 0 00-2 2v12a2 2 0 002 2z"/>
-                                            </svg>
-                                            <span>Edit Full Week (Mon–Sun)</span>
+                                            <span>Edit Full Week (Mon–Sat)</span>
                                         </button>
-
                                         <button
                                             type="button"
                                             @click="open = false; openCopyEmployeeModal('{{ $emp->id }}')"
-                                            class="w-full px-3.5 py-2 text-xs font-semibold text-problue hover:bg-softbg flex items-center gap-2.5 cursor-pointer"
+                                            class="w-full px-3.5 py-2 text-xs font-semibold text-problue hover:bg-softbg flex items-center gap-2 cursor-pointer"
                                         >
-                                            <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
-                                                <path stroke-linecap="round" stroke-linejoin="round" d="M8 16H6a2 2 0 01-2-2V6a2 2 0 012-2h8a2 2 0 012 2v2m-6 12h8a2 2 0 002-2v-8a2 2 0 00-2-2h-8a2 2 0 00-2 2v8a2 2 0 002 2z"/>
-                                            </svg>
                                             <span>Copy Week to Coworkers</span>
                                         </button>
-
                                         <div class="my-1 border-t border-gray-100"></div>
-
                                         <button
                                             type="button"
                                             @click="open = false; openClearModal('{{ $emp->id }}', {{ \Illuminate\Support\Js::from($emp->full_name) }})"
-                                            class="w-full px-3.5 py-2 text-xs font-semibold text-alertred hover:bg-alertred/10 flex items-center gap-2.5 cursor-pointer"
+                                            class="w-full px-3.5 py-2 text-xs font-semibold text-alertred hover:bg-alertred/10 flex items-center gap-2 cursor-pointer"
                                         >
-                                            <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
-                                                <path stroke-linecap="round" stroke-linejoin="round" d="M19 7l-.867 12.142A2 2 0 0116.138 21H7.862a2 2 0 01-1.995-1.858L5 7m5 4v6m4-6v6m1-10V4a1 1 0 00-1-1h-4a1 1 0 00-1 1v3M4 7h16"/>
-                                            </svg>
                                             <span>Clear Employee Shifts</span>
                                         </button>
                                     </div>
@@ -450,218 +536,207 @@
                         </tr>
                     @empty
                         <tr>
-                            <td colspan="9" class="px-5 py-10 text-center text-gray-500">
-                                No active employees found. Add employees first before scheduling shifts.
+                            <td colspan="8" class="px-5 py-12 text-center text-gray-500">
+                                No active employees found.
                             </td>
                         </tr>
                     @endforelse
                 </tbody>
             </table>
         </div>
+
     </div>
 
     <!-- =================================================================== -->
-    <!-- MODAL 1: QUICK CELL EDITOR (CLICK ANY DAY CELL IN THE GRID)         -->
+    <!-- MODAL 1: SINGLE CELL QUICK EDIT                                     -->
     <!-- =================================================================== -->
     <div
-        x-show="cellModal.open"
+        x-show="cellModalOpen"
         x-cloak
-        class="fixed inset-0 z-50 flex items-center justify-center bg-black/50 backdrop-blur-xs p-4"
-        @keydown.escape.window="cellModal.open = false"
+        class="fixed inset-0 !mt-0 z-50 flex items-center justify-center bg-black/50 backdrop-blur-xs p-3 sm:p-4"
+        @keydown.escape.window="cellModalOpen = false"
     >
-        <div
-            @click.outside="cellModal.open = false"
-            class="bg-white rounded-2xl shadow-2xl border border-gray-200 w-full max-w-md p-5 sm:p-6 space-y-4"
-        >
-            <div class="flex items-start justify-between border-b border-gray-100 pb-3">
+        <div @click.outside="cellModalOpen = false" class="bg-white rounded-2xl shadow-xl border border-gray-200 w-full max-w-md p-4 sm:p-6 space-y-4">
+            <div class="flex items-center justify-between border-b border-gray-100 pb-3">
                 <div>
-                    <span class="inline-block px-2 py-0.5 rounded bg-forest/10 text-forest text-[10px] font-bold uppercase tracking-wider"
-                          x-text="cellModal.day_of_week + ' • ' + cellModal.date_label"></span>
-                    <h3 class="text-base font-extrabold text-charcoal mt-1" x-text="cellModal.employee_name"></h3>
+                    <h3 class="text-base font-bold text-charcoal" x-text="cellForm.employee_name"></h3>
+                    <p class="text-xs text-forest font-semibold" x-text="cellForm.day_of_week + ' (' + cellForm.date_label + ')'"></p>
                 </div>
-                <button type="button" @click="cellModal.open = false" class="text-gray-400 hover:text-charcoal text-lg font-bold cursor-pointer">
-                    ✕
-                </button>
-            </div>
-
-            <!-- 1-Click Wangjee Agribiotech Shift Presets -->
-            <div>
-                <span class="block text-[11px] font-bold uppercase tracking-wider text-gray-400 mb-1.5">Quick Shift Presets</span>
-                <div class="grid grid-cols-1 sm:grid-cols-3 gap-2">
-                    <button
-                        type="button"
-                        @click="cellModal.start_time = '07:00'; cellModal.end_time = '16:30'"
-                        :class="cellModal.start_time === '07:00' && cellModal.end_time === '16:30' ? 'border-forest bg-forest/10 text-forest' : 'border-gray-200 bg-softbg text-charcoal hover:border-gray-300'"
-                        class="p-2 rounded-xl border text-left transition cursor-pointer"
-                    >
-                        <span class="block text-[11px] font-extrabold">Full Shift</span>
-                        <span class="block font-mono text-[10px] mt-0.5">7:00 AM–4:30 PM</span>
-                    </button>
-
-                    <button
-                        type="button"
-                        @click="cellModal.start_time = '07:00'; cellModal.end_time = '12:00'"
-                        :class="cellModal.start_time === '07:00' && cellModal.end_time === '12:00' ? 'border-forest bg-forest/10 text-forest' : 'border-gray-200 bg-softbg text-charcoal hover:border-gray-300'"
-                        class="p-2 rounded-xl border text-left transition cursor-pointer"
-                    >
-                        <span class="block text-[11px] font-extrabold">Morning Half</span>
-                        <span class="block font-mono text-[10px] mt-0.5">7:00 AM–12:00 PM</span>
-                    </button>
-
-                    <button
-                        type="button"
-                        @click="cellModal.start_time = '13:00'; cellModal.end_time = '16:30'"
-                        :class="cellModal.start_time === '13:00' && cellModal.end_time === '16:30' ? 'border-forest bg-forest/10 text-forest' : 'border-gray-200 bg-softbg text-charcoal hover:border-gray-300'"
-                        class="p-2 rounded-xl border text-left transition cursor-pointer"
-                    >
-                        <span class="block text-[11px] font-extrabold">Afternoon Half</span>
-                        <span class="block font-mono text-[10px] mt-0.5">1:00 PM–4:30 PM</span>
-                    </button>
-                </div>
+                <button type="button" @click="cellModalOpen = false" class="w-8 h-8 rounded-lg hover:bg-gray-100 text-gray-400 hover:text-charcoal text-lg font-bold flex items-center justify-center cursor-pointer">✕</button>
             </div>
 
             <form method="POST" action="{{ $schedulesStoreUrl }}" class="space-y-4">
                 @csrf
                 <input type="hidden" name="mode" value="single_cell">
-                <input type="hidden" name="employee_id" :value="cellModal.employee_id">
-                <input type="hidden" name="day_of_week" :value="cellModal.day_of_week">
+                <input type="hidden" name="employee_id" :value="cellForm.employee_id">
+                <input type="hidden" name="day_of_week" :value="cellForm.day_of_week">
 
-                <div class="grid grid-cols-3 gap-2.5">
+                <!-- Rest Day Toggle -->
+                <label class="flex items-center justify-between p-3 rounded-xl bg-softbg border border-gray-200 cursor-pointer">
+                    <span class="text-xs sm:text-sm font-bold text-charcoal">Set as Rest Day (No Shift)</span>
+                    <input type="checkbox" name="is_rest" value="1" x-model="cellForm.is_rest" class="w-4 h-4 rounded text-forest focus:ring-forest">
+                </label>
+
+                <div x-show="!cellForm.is_rest" class="space-y-3.5">
+                    <!-- Quick Shift Presets -->
                     <div>
-                        <label class="block text-xs font-bold text-charcoal mb-1">Start *</label>
-                        <input
-                            type="time"
-                            name="start_time"
-                            x-model="cellModal.start_time"
-                            required
-                            class="w-full px-2.5 py-2 bg-softbg border border-gray-300 rounded-xl text-xs sm:text-sm text-charcoal"
-                        >
+                        <span class="block text-[11px] font-bold uppercase tracking-wider text-gray-400 mb-1.5">Quick Shift Presets</span>
+                        <div class="grid grid-cols-3 gap-1.5">
+                            <button type="button" @click="cellForm.start_time = '07:00'; cellForm.end_time = '16:30'" class="px-2 py-2 rounded-lg bg-forest/10 hover:bg-forest/20 text-forest text-[11px] font-bold cursor-pointer">
+                                7:00 – 4:30
+                            </button>
+                            <button type="button" @click="cellForm.start_time = '07:00'; cellForm.end_time = '12:00'" class="px-2 py-2 rounded-lg bg-softbg hover:bg-gray-200 text-charcoal text-[11px] font-semibold cursor-pointer">
+                                7:00 – 12:00
+                            </button>
+                            <button type="button" @click="cellForm.start_time = '13:00'; cellForm.end_time = '16:30'" class="px-2 py-2 rounded-lg bg-softbg hover:bg-gray-200 text-charcoal text-[11px] font-semibold cursor-pointer">
+                                1:00 – 4:30
+                            </button>
+                        </div>
+                    </div>
+
+                    <div class="grid grid-cols-2 gap-3">
+                        <div>
+                            <label class="block text-xs font-bold text-charcoal mb-1">Start Time</label>
+                            <input type="time" name="start_time" x-model="cellForm.start_time" :required="!cellForm.is_rest" class="w-full px-3 py-2 bg-softbg border border-gray-300 rounded-xl text-sm font-mono">
+                        </div>
+                        <div>
+                            <label class="block text-xs font-bold text-charcoal mb-1">End Time</label>
+                            <input type="time" name="end_time" x-model="cellForm.end_time" :required="!cellForm.is_rest" class="w-full px-3 py-2 bg-softbg border border-gray-300 rounded-xl text-sm font-mono">
+                        </div>
                     </div>
 
                     <div>
-                        <label class="block text-xs font-bold text-charcoal mb-1">End *</label>
-                        <input
-                            type="time"
-                            name="end_time"
-                            x-model="cellModal.end_time"
-                            required
-                            class="w-full px-2.5 py-2 bg-softbg border border-gray-300 rounded-xl text-xs sm:text-sm text-charcoal"
-                        >
-                    </div>
-
-                    <div>
-                        <label class="block text-xs font-bold text-charcoal mb-1">Grace (m)</label>
-                        <input
-                            type="number"
-                            name="grace_period_minutes"
-                            x-model="cellModal.grace_period_minutes"
-                            min="0"
-                            max="120"
-                            class="w-full px-2.5 py-2 bg-softbg border border-gray-300 rounded-xl text-xs sm:text-sm text-charcoal"
-                        >
+                        <label class="block text-xs font-bold text-charcoal mb-1">Grace Period (Minutes)</label>
+                        <input type="number" name="grace_period_minutes" x-model="cellForm.grace_period_minutes" min="0" max="120" class="w-full px-3 py-2 bg-softbg border border-gray-300 rounded-xl text-sm">
                     </div>
                 </div>
 
-                <div class="flex flex-wrap items-center justify-between gap-2 pt-3 border-t border-gray-100">
-                    <!-- Set as Rest Day Button -->
-                    <button
-                        x-show="cellModal.has_shift"
-                        type="submit"
-                        name="is_rest"
-                        value="1"
-                        class="px-3.5 py-2 bg-alertred/10 hover:bg-alertred/20 text-alertred text-xs font-bold rounded-xl transition cursor-pointer"
-                    >
-                        Set as Rest Day
+                <div class="flex items-center justify-end gap-2 pt-2 border-t border-gray-100">
+                    <button type="button" @click="cellModalOpen = false" class="px-4 py-2 rounded-xl bg-softbg hover:bg-gray-200 text-charcoal text-xs sm:text-sm font-semibold cursor-pointer">
+                        Cancel
                     </button>
-                    <span x-show="!cellModal.has_shift"></span>
-
-                    <div class="flex items-center gap-2">
-                        <button
-                            type="button"
-                            @click="cellModal.open = false"
-                            class="px-3.5 py-2 bg-softbg hover:bg-gray-200 text-charcoal text-xs font-semibold rounded-xl transition cursor-pointer"
-                        >
-                            Cancel
-                        </button>
-                        <button
-                            type="submit"
-                            class="px-4 py-2 bg-forest hover:bg-forest-dark text-white text-xs font-bold rounded-xl shadow-sm transition cursor-pointer"
-                        >
-                            Save Shift
-                        </button>
-                    </div>
+                    <button type="submit" class="px-5 py-2 rounded-xl bg-forest hover:bg-forest-dark text-white text-xs sm:text-sm font-bold shadow-sm cursor-pointer">
+                        Save Shift
+                    </button>
                 </div>
             </form>
         </div>
     </div>
 
     <!-- =================================================================== -->
-    <!-- MODAL 2: SET DAILY ROSTER (FLEXIBLE DAILY DISPATCH)                 -->
+    <!-- MODAL 2: PER-EMPLOYEE FULL WEEK EDITOR (MONDAY – SATURDAY)          -->
     <!-- =================================================================== -->
     <div
-        x-show="dispatchModal.open"
+        x-show="empWeekModalOpen"
         x-cloak
-        class="fixed inset-0 z-50 flex items-center justify-center bg-black/50 p-4"
-        @keydown.escape.window="dispatchModal.open = false"
+        class="fixed inset-0 !mt-0 z-50 flex items-center justify-center bg-black/50 backdrop-blur-xs p-3 sm:p-4 overflow-y-auto"
+        @keydown.escape.window="empWeekModalOpen = false"
     >
-        <div
-            @click.outside="dispatchModal.open = false"
-            class="bg-white rounded-2xl shadow-xl border border-gray-200 w-full max-w-xl max-h-[90vh] overflow-y-auto p-5 sm:p-6 space-y-4"
-        >
+        <div @click.outside="empWeekModalOpen = false" class="bg-white rounded-2xl shadow-xl border border-gray-200 w-full max-w-xl my-auto p-4 sm:p-6 space-y-4">
             <div class="flex items-center justify-between border-b border-gray-100 pb-3">
                 <div>
-                    <h3 class="text-base font-extrabold text-charcoal">Set Daily Roster</h3>
-                    <p class="text-xs text-gray-500">Dispatch staff for Today, Tomorrow, or selected operating days.</p>
+                    <h3 class="text-base font-bold text-charcoal">Edit Weekly Schedule (Mon–Sat)</h3>
+                    <p class="text-xs text-forest font-semibold" x-text="empWeekForm.employee_name"></p>
                 </div>
-                <button type="button" @click="dispatchModal.open = false" class="text-gray-400 hover:text-charcoal text-lg font-bold cursor-pointer">
-                    ✕
-                </button>
+                <button type="button" @click="empWeekModalOpen = false" class="w-8 h-8 rounded-lg hover:bg-gray-100 text-gray-400 hover:text-charcoal text-lg font-bold flex items-center justify-center cursor-pointer">✕</button>
+            </div>
+
+            <form method="POST" action="{{ $schedulesStoreUrl }}" class="space-y-4">
+                @csrf
+                <input type="hidden" name="mode" value="employee_week">
+                <input type="hidden" name="employee_id" :value="empWeekForm.employee_id">
+
+                <div class="flex flex-wrap items-center justify-between gap-2 bg-softbg p-3 rounded-xl border border-gray-200">
+                    <div class="flex items-center gap-2">
+                        <label class="text-xs font-bold text-charcoal">Grace (mins):</label>
+                        <input type="number" name="grace_period_minutes" x-model="empWeekForm.grace_period_minutes" min="0" max="120" class="w-16 sm:w-20 px-2.5 py-1 bg-white border border-gray-300 rounded-lg text-xs font-bold">
+                    </div>
+                    <button type="button" @click="applyStandardMonSat()" class="px-3 py-1.5 rounded-lg bg-forest/15 hover:bg-forest/25 text-forest text-xs font-bold cursor-pointer">
+                        Fill All Mon–Sat (7:00 – 4:30)
+                    </button>
+                </div>
+
+                <div class="space-y-2 max-h-[55vh] overflow-y-auto pr-1">
+                    @foreach($daysOfWeek as $day)
+                        <div class="p-3 rounded-xl border border-gray-200 flex flex-col sm:flex-row sm:items-center sm:justify-between gap-2"
+                             :class="empWeekForm.week['{{ $day }}']?.active ? 'bg-white' : 'bg-gray-50'">
+                            <div class="flex items-center justify-between">
+                                <label class="inline-flex items-center gap-2.5 cursor-pointer min-w-[120px]">
+                                    <input type="checkbox" name="week[{{ $day }}][active]" value="1" x-model="empWeekForm.week['{{ $day }}'].active" class="w-4 h-4 rounded text-forest focus:ring-forest">
+                                    <span class="text-xs sm:text-sm font-bold text-charcoal">{{ $day }}</span>
+                                </label>
+                                <span x-show="!empWeekForm.week['{{ $day }}']?.active" class="sm:hidden text-xs font-medium text-gray-400">
+                                    Rest Day
+                                </span>
+                            </div>
+
+                            <div class="flex items-center gap-2" x-show="empWeekForm.week['{{ $day }}']?.active">
+                                <input type="time" name="week[{{ $day }}][start_time]" x-model="empWeekForm.week['{{ $day }}'].start_time" class="flex-1 sm:flex-initial px-2.5 py-1.5 bg-softbg border border-gray-300 rounded-lg text-xs font-mono">
+                                <span class="text-xs text-gray-400">to</span>
+                                <input type="time" name="week[{{ $day }}][end_time]" x-model="empWeekForm.week['{{ $day }}'].end_time" class="flex-1 sm:flex-initial px-2.5 py-1.5 bg-softbg border border-gray-300 rounded-lg text-xs font-mono">
+                            </div>
+
+                            <span x-show="!empWeekForm.week['{{ $day }}']?.active" class="hidden sm:inline text-xs font-medium text-gray-400">
+                                Rest Day
+                            </span>
+                        </div>
+                    @endforeach
+                </div>
+
+                <div class="flex items-center justify-end gap-2 pt-2 border-t border-gray-100">
+                    <button type="button" @click="empWeekModalOpen = false" class="px-4 py-2 rounded-xl bg-softbg hover:bg-gray-200 text-charcoal text-xs sm:text-sm font-semibold cursor-pointer">
+                        Cancel
+                    </button>
+                    <button type="submit" class="px-5 py-2 rounded-xl bg-forest hover:bg-forest-dark text-white text-xs sm:text-sm font-bold shadow-sm cursor-pointer">
+                        Save Mon–Sat Schedule
+                    </button>
+                </div>
+            </form>
+        </div>
+    </div>
+
+    <!-- =================================================================== -->
+    <!-- MODAL 3: SET DAILY ROSTER / BULK DISPATCH (WITH STAFF SEARCH)       -->
+    <!-- =================================================================== -->
+    <div
+        x-show="dispatchModalOpen"
+        x-cloak
+        class="fixed inset-0 !mt-0 z-50 flex items-center justify-center bg-black/50 backdrop-blur-xs p-3 sm:p-4 overflow-y-auto"
+        @keydown.escape.window="dispatchModalOpen = false"
+    >
+        <div @click.outside="dispatchModalOpen = false" class="bg-white rounded-2xl shadow-xl border border-gray-200 w-full max-w-xl my-auto p-4 sm:p-6 space-y-4">
+            <div class="flex items-center justify-between border-b border-gray-100 pb-3">
+                <div>
+                    <h3 class="text-base font-bold text-charcoal">Set Daily Roster (Mon–Sat)</h3>
+                    <p class="text-xs text-gray-500">Assign shift hours to selected staff for chosen operating days.</p>
+                </div>
+                <button type="button" @click="dispatchModalOpen = false" class="w-8 h-8 rounded-lg hover:bg-gray-100 text-gray-400 hover:text-charcoal text-lg font-bold flex items-center justify-center cursor-pointer">✕</button>
             </div>
 
             <form method="POST" action="{{ $schedulesStoreUrl }}" class="space-y-4">
                 @csrf
                 <input type="hidden" name="mode" value="daily_dispatch">
 
-                <!-- Step 1: Select Day(s) with Today / Tomorrow Quick Chips -->
+                <!-- Operating Days Selection (Mon–Sat) -->
                 <div>
                     <div class="flex flex-wrap items-center justify-between gap-2 mb-1.5">
-                        <label class="text-xs font-bold text-charcoal">1. Select Dispatch Day(s) *</label>
-                        <div class="flex flex-wrap items-center gap-1.5 text-[11px] font-semibold">
-                            <button
-                                type="button"
-                                @click="dispatchModal.selectedDays = [todayName]"
-                                class="px-2 py-0.5 rounded bg-forest/10 hover:bg-forest/20 text-forest font-bold cursor-pointer"
-                            >
-                                Today ({{ substr($todayName, 0, 3) }})
-                            </button>
-                            <button
-                                type="button"
-                                @click="dispatchModal.selectedDays = [tomorrowName]"
-                                class="px-2 py-0.5 rounded bg-problue/10 hover:bg-problue/20 text-problue font-bold cursor-pointer"
-                            >
-                                Tomorrow ({{ substr($tomorrowName, 0, 3) }})
-                            </button>
-                            <button
-                                type="button"
-                                @click="dispatchModal.selectedDays = ['Monday','Tuesday','Wednesday','Thursday','Friday','Saturday']"
-                                class="px-2 py-0.5 rounded bg-softbg hover:bg-gray-200 text-charcoal cursor-pointer"
-                            >
-                                Mon–Sat
-                            </button>
+                        <label class="text-xs font-bold text-charcoal">1. Select Operating Day(s) *</label>
+                        <div class="flex items-center gap-1.5 text-[11px]">
+                            @if($todayIsOperating)
+                                <button type="button" @click="dispatchForm.days = ['{{ $todayName }}']" class="px-2 py-0.5 rounded bg-softbg hover:bg-gray-200 font-semibold text-charcoal cursor-pointer">Today</button>
+                            @endif
+                            @if($tomorrowIsOperating)
+                                <button type="button" @click="dispatchForm.days = ['{{ $tomorrowName }}']" class="px-2 py-0.5 rounded bg-softbg hover:bg-gray-200 font-semibold text-charcoal cursor-pointer">Tomorrow</button>
+                            @endif
+                            <button type="button" @click="dispatchForm.days = [...daysOfWeek]" class="px-2 py-0.5 rounded bg-forest/10 hover:bg-forest/20 font-bold text-forest cursor-pointer">All Mon–Sat</button>
                         </div>
                     </div>
 
-                    <div class="grid grid-cols-4 sm:grid-cols-7 gap-2">
+                    <div class="grid grid-cols-3 sm:grid-cols-6 gap-1.5">
                         @foreach($daysOfWeek as $day)
-                            <label class="cursor-pointer select-none">
-                                <input
-                                    type="checkbox"
-                                    name="days[]"
-                                    value="{{ $day }}"
-                                    x-model="dispatchModal.selectedDays"
-                                    class="sr-only peer"
-                                >
-                                <div class="py-2 px-1 text-center rounded-xl border border-gray-200 bg-softbg text-xs font-bold text-charcoal peer-checked:bg-forest peer-checked:text-white peer-checked:border-forest transition">
+                            <label class="cursor-pointer">
+                                <input type="checkbox" name="days[]" value="{{ $day }}" x-model="dispatchForm.days" class="peer sr-only">
+                                <div class="py-2 px-2 rounded-xl border border-gray-200 bg-softbg text-center text-xs font-bold text-charcoal peer-checked:bg-forest peer-checked:text-white peer-checked:border-forest transition">
                                     {{ substr($day, 0, 3) }}
                                 </div>
                             </label>
@@ -669,137 +744,109 @@
                     </div>
                 </div>
 
-                <!-- Step 2: Shift Preset & Hours -->
+                <!-- Shift Hours & Presets -->
                 <div class="space-y-2.5">
                     <div class="flex flex-wrap items-center justify-between gap-2">
                         <label class="text-xs font-bold text-charcoal">2. Shift Hours *</label>
-                        <div class="flex flex-wrap items-center gap-1.5 text-[11px] font-semibold">
-                            <button
-                                type="button"
-                                @click="dispatchModal.start_time = '07:00'; dispatchModal.end_time = '16:30'"
-                                class="px-2.5 py-1 rounded-lg bg-forest/10 hover:bg-forest/20 text-forest font-bold cursor-pointer"
-                            >
-                                7:00 AM – 4:30 PM
-                            </button>
-                            <button
-                                type="button"
-                                @click="dispatchModal.start_time = '07:00'; dispatchModal.end_time = '12:00'"
-                                class="px-2.5 py-1 rounded-lg bg-softbg hover:bg-gray-200 text-charcoal cursor-pointer"
-                            >
-                                7:00 AM – 12:00 PM
-                            </button>
-                            <button
-                                type="button"
-                                @click="dispatchModal.start_time = '13:00'; dispatchModal.end_time = '16:30'"
-                                class="px-2.5 py-1 rounded-lg bg-softbg hover:bg-gray-200 text-charcoal cursor-pointer"
-                            >
-                                1:00 PM – 4:30 PM
-                            </button>
+                        <div class="flex items-center gap-1.5">
+                            <button type="button" @click="dispatchForm.start_time='07:00'; dispatchForm.end_time='16:30'" class="px-2 py-0.5 rounded bg-forest/10 text-forest text-[11px] font-bold cursor-pointer">7:00–4:30</button>
+                            <button type="button" @click="dispatchForm.start_time='07:00'; dispatchForm.end_time='12:00'" class="px-2 py-0.5 rounded bg-softbg text-charcoal text-[11px] font-semibold cursor-pointer">7:00–12:00</button>
+                            <button type="button" @click="dispatchForm.start_time='13:00'; dispatchForm.end_time='16:30'" class="px-2 py-0.5 rounded bg-softbg text-charcoal text-[11px] font-semibold cursor-pointer">1:00–4:30</button>
                         </div>
                     </div>
 
-                    <div class="grid grid-cols-1 sm:grid-cols-3 gap-3">
+                    <div class="grid grid-cols-3 gap-2">
                         <div>
-                            <label class="block text-[11px] font-semibold text-gray-500 mb-1">Start Time</label>
-                            <input
-                                type="time"
-                                name="start_time"
-                                x-model="dispatchModal.start_time"
-                                required
-                                class="w-full px-3 py-2 bg-softbg border border-gray-300 rounded-xl text-sm text-charcoal"
-                            >
+                            <span class="block text-[11px] text-gray-500 mb-1">Start</span>
+                            <input type="time" name="start_time" x-model="dispatchForm.start_time" required class="w-full px-2 sm:px-2.5 py-2 bg-softbg border border-gray-300 rounded-xl text-xs sm:text-sm font-mono">
                         </div>
-
                         <div>
-                            <label class="block text-[11px] font-semibold text-gray-500 mb-1">End Time</label>
-                            <input
-                                type="time"
-                                name="end_time"
-                                x-model="dispatchModal.end_time"
-                                required
-                                class="w-full px-3 py-2 bg-softbg border border-gray-300 rounded-xl text-sm text-charcoal"
-                            >
+                            <span class="block text-[11px] text-gray-500 mb-1">End</span>
+                            <input type="time" name="end_time" x-model="dispatchForm.end_time" required class="w-full px-2 sm:px-2.5 py-2 bg-softbg border border-gray-300 rounded-xl text-xs sm:text-sm font-mono">
                         </div>
-
                         <div>
-                            <label class="block text-[11px] font-semibold text-gray-500 mb-1">Grace Period (mins)</label>
-                            <input
-                                type="number"
-                                name="grace_period_minutes"
-                                x-model="dispatchModal.grace_period_minutes"
-                                min="0"
-                                max="120"
-                                class="w-full px-3 py-2 bg-softbg border border-gray-300 rounded-xl text-sm text-charcoal"
-                            >
+                            <span class="block text-[11px] text-gray-500 mb-1">Grace (m)</span>
+                            <input type="number" name="grace_period_minutes" x-model="dispatchForm.grace_period_minutes" min="0" max="120" class="w-full px-2 sm:px-2.5 py-2 bg-softbg border border-gray-300 rounded-xl text-xs sm:text-sm">
                         </div>
                     </div>
                 </div>
 
-                <!-- Step 3: Check Employees Reporting for Duty -->
+                <!-- Employee Selection with Live Search -->
                 <div>
                     <div class="flex flex-wrap items-center justify-between gap-2 mb-1.5">
                         <label class="text-xs font-bold text-charcoal">
-                            3. Select Staff Reporting for Duty *
-                            <span class="ml-1.5 px-2 py-0.5 rounded-full bg-forest/10 text-forest text-[11px]" x-text="dispatchModal.selectedEmployees.length + ' selected'"></span>
+                            3. Select Staff (<span x-text="dispatchForm.employee_ids.length"></span> selected) *
                         </label>
-                        <div class="flex items-center gap-2 text-[11px] font-semibold">
-                            <button type="button" @click="dispatchModal.selectedEmployees = [...allIds]" class="text-problue hover:underline cursor-pointer">
-                                Select All
-                            </button>
+                        <div class="flex items-center gap-2 text-xs">
+                            <button
+                                type="button"
+                                @click="selectVisibleDispatchStaff()"
+                                class="text-problue font-semibold hover:underline cursor-pointer"
+                                x-text="dispatchSearch.trim() !== '' ? 'Select Visible' : 'Select All'"
+                            ></button>
                             <span class="text-gray-300">|</span>
-                            <button type="button" @click="dispatchModal.selectedEmployees = []" class="text-gray-500 hover:text-charcoal cursor-pointer">
-                                Clear
-                            </button>
+                            <button type="button" @click="dispatchForm.employee_ids = []" class="text-gray-500 hover:underline cursor-pointer">Clear</button>
                         </div>
                     </div>
 
-                    <input
-                        type="text"
-                        x-model="dispatchModal.empFilter"
-                        placeholder="Search employee name or role..."
-                        class="w-full px-3 py-1.5 mb-2 bg-softbg border border-gray-200 rounded-lg text-xs text-charcoal focus:outline-none focus:border-problue"
-                    >
+                    <!-- Search Bar inside Set Daily Roster -->
+                    <div class="relative mb-2">
+                        <svg class="w-4 h-4 text-gray-400 absolute left-3 top-1/2 -translate-y-1/2 pointer-events-none" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+                            <path stroke-linecap="round" stroke-linejoin="round" d="M21 21l-4.35-4.35m0 0A7.5 7.5 0 103.5 10.5a7.5 7.5 0 0013.15 6.15z"/>
+                        </svg>
+                        <input
+                            type="text"
+                            x-model="dispatchSearch"
+                            placeholder="Search staff by name or position..."
+                            class="w-full pl-9 pr-8 py-2 bg-softbg border border-gray-300 rounded-xl text-xs sm:text-sm text-charcoal focus:bg-white focus:outline-none focus:border-forest"
+                        >
+                        <button
+                            type="button"
+                            x-show="dispatchSearch.trim() !== ''"
+                            x-cloak
+                            @click="dispatchSearch = ''"
+                            aria-label="Clear staff search"
+                            class="absolute right-2.5 top-1/2 -translate-y-1/2 text-gray-400 hover:text-charcoal text-xs font-bold cursor-pointer"
+                        >
+                            ✕
+                        </button>
+                    </div>
 
-                    <div class="max-h-40 overflow-y-auto border border-gray-200 rounded-xl divide-y divide-gray-100 bg-softbg/40">
+                    <div class="max-h-44 overflow-y-auto border border-gray-200 rounded-xl divide-y divide-gray-100">
                         @foreach($allEmployees as $emp)
                             <label
-                                x-show="matchesFilter({{ \Illuminate\Support\Js::from($emp->full_name . ' ' . $emp->position) }}, dispatchModal.empFilter)"
-                                class="flex items-center justify-between px-3.5 py-2 hover:bg-softbg cursor-pointer select-none"
+                                x-show="matchesDispatchSearch('{{ $emp->id }}')"
+                                class="flex items-center justify-between px-3.5 py-2.5 hover:bg-softbg cursor-pointer"
                             >
                                 <div class="flex items-center gap-2.5 min-w-0">
-                                    <input
-                                        type="checkbox"
-                                        name="employee_ids[]"
-                                        value="{{ $emp->id }}"
-                                        x-model="dispatchModal.selectedEmployees"
-                                        class="w-4 h-4 rounded border-gray-300 text-forest focus:ring-forest"
-                                    >
-                                    <span class="text-xs font-semibold text-charcoal truncate">{{ $emp->full_name }}</span>
+                                    <input type="checkbox" name="employee_ids[]" value="{{ $emp->id }}" x-model="dispatchForm.employee_ids" class="w-4 h-4 rounded text-forest focus:ring-forest">
+                                    <span class="text-xs sm:text-sm font-semibold text-charcoal truncate">{{ $emp->full_name }}</span>
                                 </div>
                                 <span class="text-[11px] text-gray-400 shrink-0 ml-2">{{ $emp->position }}</span>
                             </label>
                         @endforeach
+
+                        <div
+                            x-show="visibleDispatchStaffCount() === 0"
+                            x-cloak
+                            class="px-4 py-6 text-center text-xs text-gray-500"
+                        >
+                            No staff matching "<span class="font-semibold text-charcoal" x-text="dispatchSearch"></span>" found.
+                        </div>
                     </div>
 
-                    <label class="flex items-center gap-2 mt-2.5 text-xs text-gray-600 cursor-pointer select-none">
-                        <input type="checkbox" name="replace_unselected" value="1" class="rounded border-gray-300 text-forest focus:ring-forest">
+                    <label class="mt-2.5 flex items-center gap-2 text-xs text-gray-600 cursor-pointer">
+                        <input type="checkbox" name="replace_unselected" value="1" class="w-4 h-4 rounded text-forest focus:ring-forest">
                         <span>Set unchecked employees to <strong>Rest Day</strong> on the selected day(s)</span>
                     </label>
                 </div>
 
-                <div class="flex items-center justify-end gap-2.5 pt-3 border-t border-gray-100">
-                    <button
-                        type="button"
-                        @click="dispatchModal.open = false"
-                        class="px-4 py-2 bg-softbg hover:bg-gray-200 text-charcoal text-xs sm:text-sm font-semibold rounded-xl transition cursor-pointer"
-                    >
+                <div class="flex items-center justify-end gap-2 pt-2 border-t border-gray-100">
+                    <button type="button" @click="dispatchModalOpen = false" class="px-4 py-2 rounded-xl bg-softbg hover:bg-gray-200 text-charcoal text-xs sm:text-sm font-semibold cursor-pointer">
                         Cancel
                     </button>
-                    <button
-                        type="submit"
-                        class="px-5 py-2 bg-forest hover:bg-forest-dark text-white text-xs sm:text-sm font-bold rounded-xl shadow-sm transition cursor-pointer"
-                    >
-                        Apply Daily Roster
+                    <button type="submit" class="px-5 py-2 rounded-xl bg-forest hover:bg-forest-dark text-white text-xs sm:text-sm font-bold shadow-sm cursor-pointer">
+                        Apply Roster
                     </button>
                 </div>
             </form>
@@ -807,26 +854,18 @@
     </div>
 
     <!-- =================================================================== -->
-    <!-- MODAL 3: COPY DAY ROSTER (REPEAT YESTERDAY / TODAY'S CREW)          -->
+    <!-- MODAL 4: COPY DAY ROSTER (MON–SAT ONLY)                             -->
     <!-- =================================================================== -->
     <div
-        x-show="copyDayModal.open"
+        x-show="copyDayModalOpen"
         x-cloak
-        class="fixed inset-0 z-50 flex items-center justify-center bg-black/50 p-4"
-        @keydown.escape.window="copyDayModal.open = false"
+        class="fixed inset-0 !mt-0 z-50 flex items-center justify-center bg-black/50 backdrop-blur-xs p-3 sm:p-4"
+        @keydown.escape.window="copyDayModalOpen = false"
     >
-        <div
-            @click.outside="copyDayModal.open = false"
-            class="bg-white rounded-2xl shadow-xl border border-gray-200 w-full max-w-md p-5 sm:p-6 space-y-4"
-        >
+        <div @click.outside="copyDayModalOpen = false" class="bg-white rounded-2xl shadow-xl border border-gray-200 w-full max-w-md p-4 sm:p-6 space-y-4">
             <div class="flex items-center justify-between border-b border-gray-100 pb-3">
-                <div>
-                    <h3 class="text-base font-extrabold text-charcoal">Copy Day Roster</h3>
-                    <p class="text-xs text-gray-500">Duplicate one day's active staff lineup onto other day(s).</p>
-                </div>
-                <button type="button" @click="copyDayModal.open = false" class="text-gray-400 hover:text-charcoal text-lg font-bold cursor-pointer">
-                    ✕
-                </button>
+                <h3 class="text-base font-bold text-charcoal">Copy Day Roster (Mon–Sat)</h3>
+                <button type="button" @click="copyDayModalOpen = false" class="w-8 h-8 rounded-lg hover:bg-gray-100 text-gray-400 hover:text-charcoal text-lg font-bold flex items-center justify-center cursor-pointer">✕</button>
             </div>
 
             <form method="POST" action="{{ $schedulesCopyUrl }}" class="space-y-4">
@@ -834,14 +873,8 @@
                 <input type="hidden" name="copy_mode" value="day">
 
                 <div>
-                    <label class="block text-xs font-bold text-charcoal mb-1.5">1. Copy Roster From (Source Day) *</label>
-                    <select
-                        name="source_day"
-                        x-model="copyDayModal.sourceDay"
-                        @change="copyDayModal.targetDays = copyDayModal.targetDays.filter(d => d !== copyDayModal.sourceDay)"
-                        required
-                        class="w-full px-3.5 py-2.5 bg-softbg border border-gray-300 rounded-xl text-sm text-charcoal"
-                    >
+                    <label class="block text-xs font-bold text-charcoal mb-1">Copy From Day *</label>
+                    <select name="source_day" x-model="copyDayForm.source_day" class="w-full px-3.5 py-2.5 bg-softbg border border-gray-300 rounded-xl text-sm text-charcoal">
                         @foreach($daysOfWeek as $day)
                             <option value="{{ $day }}">{{ $day }}</option>
                         @endforeach
@@ -849,158 +882,26 @@
                 </div>
 
                 <div>
-                    <label class="block text-xs font-bold text-charcoal mb-1.5">2. Paste Roster Onto (Target Day/s) *</label>
-                    <div class="grid grid-cols-4 sm:grid-cols-7 gap-2">
+                    <label class="block text-xs font-bold text-charcoal mb-1.5">Copy Onto Target Day(s) *</label>
+                    <div class="grid grid-cols-3 gap-2">
                         @foreach($daysOfWeek as $day)
-                            <label class="cursor-pointer select-none" :class="copyDayModal.sourceDay === '{{ $day }}' ? 'opacity-40 pointer-events-none' : ''">
-                                <input
-                                    type="checkbox"
-                                    name="target_days[]"
-                                    value="{{ $day }}"
-                                    x-model="copyDayModal.targetDays"
-                                    :disabled="copyDayModal.sourceDay === '{{ $day }}'"
-                                    class="sr-only peer"
-                                >
-                                <div class="py-2 px-1 text-center rounded-xl border border-gray-200 bg-softbg text-xs font-bold text-charcoal peer-checked:bg-problue peer-checked:text-white peer-checked:border-problue transition">
-                                    {{ substr($day, 0, 3) }}
+                            <label class="cursor-pointer" :class="copyDayForm.source_day === '{{ $day }}' ? 'opacity-40 pointer-events-none' : ''">
+                                <input type="checkbox" name="target_days[]" value="{{ $day }}" :disabled="copyDayForm.source_day === '{{ $day }}'" class="peer sr-only">
+                                <div class="py-2 px-2 rounded-xl border border-gray-200 bg-softbg text-center text-xs font-bold text-charcoal peer-checked:bg-problue peer-checked:text-white peer-checked:border-problue transition">
+                                    {{ $day }}
                                 </div>
                             </label>
                         @endforeach
                     </div>
                 </div>
 
-                <div class="flex items-center justify-end gap-2.5 pt-3 border-t border-gray-100">
-                    <button
-                        type="button"
-                        @click="copyDayModal.open = false"
-                        class="px-4 py-2 bg-softbg hover:bg-gray-200 text-charcoal text-xs sm:text-sm font-semibold rounded-xl transition cursor-pointer"
-                    >
+                <div class="flex items-center justify-end gap-2 pt-2 border-t border-gray-100">
+                    <button type="button" @click="copyDayModalOpen = false" class="px-4 py-2 rounded-xl bg-softbg hover:bg-gray-200 text-charcoal text-xs sm:text-sm font-semibold cursor-pointer">
                         Cancel
                     </button>
-                    <button
-                        type="submit"
-                        class="px-5 py-2 bg-problue hover:bg-blue-700 text-white text-xs sm:text-sm font-bold rounded-xl shadow-sm transition cursor-pointer"
-                    >
-                        Copy Day Roster
+                    <button type="submit" class="px-5 py-2 rounded-xl bg-problue hover:bg-blue-700 text-white text-xs sm:text-sm font-bold shadow-sm cursor-pointer">
+                        Copy Roster
                     </button>
-                </div>
-            </form>
-        </div>
-    </div>
-
-    <!-- =================================================================== -->
-    <!-- MODAL 4: PER-EMPLOYEE FULL WEEK EDITOR (PRE-LOADED MON–SUN)         -->
-    <!-- =================================================================== -->
-    <div
-        x-show="empWeekModal.open"
-        x-cloak
-        class="fixed inset-0 z-50 flex items-center justify-center bg-black/50 p-4"
-        @keydown.escape.window="empWeekModal.open = false"
-    >
-        <div
-            @click.outside="empWeekModal.open = false"
-            class="bg-white rounded-2xl shadow-xl border border-gray-200 w-full max-w-xl max-h-[90vh] overflow-y-auto p-5 sm:p-6 space-y-4"
-        >
-            <div class="flex items-center justify-between border-b border-gray-100 pb-3">
-                <div>
-                    <span class="text-[10px] font-bold uppercase tracking-wider text-forest">Individual Weekly Roster</span>
-                    <h3 class="text-base font-extrabold text-charcoal" x-text="empWeekModal.employee_name"></h3>
-                </div>
-                <button type="button" @click="empWeekModal.open = false" class="text-gray-400 hover:text-charcoal text-lg font-bold cursor-pointer">
-                    ✕
-                </button>
-            </div>
-
-            <div class="flex flex-wrap items-center justify-between gap-2 bg-softbg p-2.5 rounded-xl border border-gray-200 text-xs">
-                <span class="font-semibold text-gray-600">Quick Fill:</span>
-                <div class="flex flex-wrap gap-1.5">
-                    <button
-                        type="button"
-                        @click="applyPresetToEmpWeek(['Monday','Tuesday','Wednesday','Thursday','Friday','Saturday'], '07:00', '16:30')"
-                        class="px-2.5 py-1 rounded-lg bg-forest text-white font-bold cursor-pointer"
-                    >
-                        Mon–Sat (7:00 AM–4:30 PM)
-                    </button>
-                    <button
-                        type="button"
-                        @click="applyPresetToEmpWeek([], '07:00', '16:30')"
-                        class="px-2.5 py-1 rounded-lg bg-white border border-gray-300 text-gray-600 font-semibold cursor-pointer"
-                    >
-                        Set All Rest
-                    </button>
-                </div>
-            </div>
-
-            <form method="POST" action="{{ $schedulesStoreUrl }}" class="space-y-3">
-                @csrf
-                <input type="hidden" name="mode" value="employee_week">
-                <input type="hidden" name="employee_id" :value="empWeekModal.employee_id">
-
-                <div class="divide-y divide-gray-100 border border-gray-200 rounded-xl overflow-hidden">
-                    @foreach($daysOfWeek as $day)
-                        <div class="p-3 flex flex-col sm:flex-row sm:items-center justify-between gap-2.5 bg-white">
-                            <label class="flex items-center gap-2.5 cursor-pointer select-none min-w-[120px]">
-                                <input
-                                    type="checkbox"
-                                    name="week[{{ $day }}][active]"
-                                    value="1"
-                                    x-model="empWeekModal.week['{{ $day }}'].active"
-                                    class="w-4 h-4 rounded border-gray-300 text-forest focus:ring-forest"
-                                >
-                                <span class="text-xs font-extrabold text-charcoal">{{ $day }}</span>
-                            </label>
-
-                            <div x-show="empWeekModal.week['{{ $day }}'].active" class="flex items-center gap-2">
-                                <input
-                                    type="time"
-                                    name="week[{{ $day }}][start_time]"
-                                    x-model="empWeekModal.week['{{ $day }}'].start_time"
-                                    class="px-2.5 py-1.5 bg-softbg border border-gray-300 rounded-lg text-xs text-charcoal"
-                                >
-                                <span class="text-xs text-gray-400">to</span>
-                                <input
-                                    type="time"
-                                    name="week[{{ $day }}][end_time]"
-                                    x-model="empWeekModal.week['{{ $day }}'].end_time"
-                                    class="px-2.5 py-1.5 bg-softbg border border-gray-300 rounded-lg text-xs text-charcoal"
-                                >
-                            </div>
-
-                            <div x-show="!empWeekModal.week['{{ $day }}'].active" class="text-xs text-gray-400 italic">
-                                Rest Day / Off Duty
-                            </div>
-                        </div>
-                    @endforeach
-                </div>
-
-                <div class="flex items-center justify-between pt-2">
-                    <div class="flex items-center gap-2">
-                        <label class="text-xs font-semibold text-charcoal">Grace Period (mins):</label>
-                        <input
-                            type="number"
-                            name="grace_period_minutes"
-                            x-model="empWeekModal.grace_period_minutes"
-                            min="0"
-                            max="120"
-                            class="w-20 px-2.5 py-1.5 bg-softbg border border-gray-300 rounded-lg text-xs text-charcoal"
-                        >
-                    </div>
-
-                    <div class="flex items-center gap-2">
-                        <button
-                            type="button"
-                            @click="empWeekModal.open = false"
-                            class="px-4 py-2 bg-softbg hover:bg-gray-200 text-charcoal text-xs font-semibold rounded-xl transition cursor-pointer"
-                        >
-                            Cancel
-                        </button>
-                        <button
-                            type="submit"
-                            class="px-5 py-2 bg-forest hover:bg-forest-dark text-white text-xs font-bold rounded-xl shadow-sm transition cursor-pointer"
-                        >
-                            Save Employee Week
-                        </button>
-                    </div>
                 </div>
             </form>
         </div>
@@ -1010,76 +911,48 @@
     <!-- MODAL 5: COPY EMPLOYEE SCHEDULE TO COWORKERS                        -->
     <!-- =================================================================== -->
     <div
-        x-show="copyEmpModal.open"
+        x-show="copyEmpModalOpen"
         x-cloak
-        class="fixed inset-0 z-50 flex items-center justify-center bg-black/50 p-4"
-        @keydown.escape.window="copyEmpModal.open = false"
+        class="fixed inset-0 !mt-0 z-50 flex items-center justify-center bg-black/50 backdrop-blur-xs p-3 sm:p-4"
+        @keydown.escape.window="copyEmpModalOpen = false"
     >
-        <div
-            @click.outside="copyEmpModal.open = false"
-            class="bg-white rounded-2xl shadow-xl border border-gray-200 w-full max-w-md p-5 sm:p-6 space-y-4"
-        >
+        <div @click.outside="copyEmpModalOpen = false" class="bg-white rounded-2xl shadow-xl border border-gray-200 w-full max-w-md p-4 sm:p-6 space-y-4">
             <div class="flex items-center justify-between border-b border-gray-100 pb-3">
-                <div>
-                    <h3 class="text-base font-extrabold text-charcoal">Copy Employee Schedule</h3>
-                    <p class="text-xs text-gray-500">Duplicate this employee's week onto selected coworkers.</p>
-                </div>
-                <button type="button" @click="copyEmpModal.open = false" class="text-gray-400 hover:text-charcoal text-lg font-bold cursor-pointer">
-                    ✕
-                </button>
+                <h3 class="text-base font-bold text-charcoal">Copy Schedule to Coworkers</h3>
+                <button type="button" @click="copyEmpModalOpen = false" class="w-8 h-8 rounded-lg hover:bg-gray-100 text-gray-400 hover:text-charcoal text-lg font-bold flex items-center justify-center cursor-pointer">✕</button>
             </div>
 
             <form method="POST" action="{{ $schedulesCopyUrl }}" class="space-y-4">
                 @csrf
                 <input type="hidden" name="copy_mode" value="employee">
-                <input type="hidden" name="source_employee_id" :value="copyEmpModal.sourceId">
 
                 <div>
-                    <div class="flex items-center justify-between mb-1.5">
-                        <label class="text-xs font-bold text-charcoal">Select Target Coworkers *</label>
-                        <button
-                            type="button"
-                            @click="copyEmpModal.targetIds = allIds.filter(id => id !== copyEmpModal.sourceId)"
-                            class="text-[11px] font-semibold text-problue hover:underline cursor-pointer"
-                        >
-                            Select All
-                        </button>
-                    </div>
-
-                    <div class="max-h-48 overflow-y-auto border border-gray-200 rounded-xl divide-y divide-gray-100 bg-softbg/40">
+                    <label class="block text-xs font-bold text-charcoal mb-1">Copy From Employee *</label>
+                    <select name="source_employee_id" x-model="copyEmpForm.source_employee_id" class="w-full px-3.5 py-2.5 bg-softbg border border-gray-300 rounded-xl text-sm text-charcoal">
                         @foreach($allEmployees as $emp)
-                            <label
-                                x-show="copyEmpModal.sourceId !== '{{ $emp->id }}'"
-                                class="flex items-center justify-between px-3.5 py-2 hover:bg-softbg cursor-pointer select-none"
-                            >
-                                <div class="flex items-center gap-2.5 min-w-0">
-                                    <input
-                                        type="checkbox"
-                                        name="target_employee_ids[]"
-                                        value="{{ $emp->id }}"
-                                        x-model="copyEmpModal.targetIds"
-                                        class="w-4 h-4 rounded border-gray-300 text-problue focus:ring-problue"
-                                    >
-                                    <span class="text-xs font-semibold text-charcoal truncate">{{ $emp->full_name }}</span>
-                                </div>
-                                <span class="text-[11px] text-gray-400 shrink-0 ml-2">{{ $emp->position }}</span>
+                            <option value="{{ $emp->id }}">{{ $emp->full_name }}</option>
+                        @endforeach
+                    </select>
+                </div>
+
+                <div>
+                    <label class="block text-xs font-bold text-charcoal mb-1.5">Apply to Coworker(s) *</label>
+                    <div class="max-h-48 overflow-y-auto border border-gray-200 rounded-xl divide-y divide-gray-100">
+                        @foreach($allEmployees as $emp)
+                            <label class="flex items-center gap-2.5 px-3.5 py-2.5 hover:bg-softbg cursor-pointer"
+                                   x-show="copyEmpForm.source_employee_id !== '{{ $emp->id }}'">
+                                <input type="checkbox" name="target_employee_ids[]" value="{{ $emp->id }}" class="w-4 h-4 rounded text-problue focus:ring-problue">
+                                <span class="text-xs sm:text-sm font-semibold text-charcoal">{{ $emp->full_name }}</span>
                             </label>
                         @endforeach
                     </div>
                 </div>
 
-                <div class="flex items-center justify-end gap-2.5 pt-3 border-t border-gray-100">
-                    <button
-                        type="button"
-                        @click="copyEmpModal.open = false"
-                        class="px-4 py-2 bg-softbg hover:bg-gray-200 text-charcoal text-xs font-semibold rounded-xl transition cursor-pointer"
-                    >
+                <div class="flex items-center justify-end gap-2 pt-2 border-t border-gray-100">
+                    <button type="button" @click="copyEmpModalOpen = false" class="px-4 py-2 rounded-xl bg-softbg hover:bg-gray-200 text-charcoal text-xs sm:text-sm font-semibold cursor-pointer">
                         Cancel
                     </button>
-                    <button
-                        type="submit"
-                        class="px-5 py-2 bg-problue hover:bg-blue-700 text-white text-xs font-bold rounded-xl shadow-sm transition cursor-pointer"
-                    >
+                    <button type="submit" class="px-5 py-2 rounded-xl bg-problue hover:bg-blue-700 text-white text-xs sm:text-sm font-bold shadow-sm cursor-pointer">
                         Copy Schedule
                     </button>
                 </div>
@@ -1088,48 +961,29 @@
     </div>
 
     <!-- =================================================================== -->
-    <!-- MODAL 6: CUSTOM CLEAR SCHEDULE CONFIRMATION DIALOG                  -->
+    <!-- MODAL 6: CLEAR SHIFTS CONFIRMATION                                  -->
     <!-- =================================================================== -->
     <div
-        x-show="clearModal.open"
+        x-show="clearModalOpen"
         x-cloak
-        class="fixed inset-0 z-50 flex items-center justify-center bg-black/50 backdrop-blur-xs p-4"
-        @keydown.escape.window="clearModal.open = false"
+        class="fixed inset-0 !mt-0 z-50 flex items-center justify-center bg-black/50 backdrop-blur-xs p-3 sm:p-4"
+        @keydown.escape.window="clearModalOpen = false"
     >
-        <div
-            @click.outside="clearModal.open = false"
-            class="bg-white rounded-2xl shadow-2xl border border-gray-200 w-full max-w-md p-5 sm:p-6 space-y-4"
-        >
-            <div class="flex items-start gap-3.5">
-                <div class="w-11 h-11 rounded-2xl bg-alertred/10 text-alertred flex items-center justify-center shrink-0">
-                    <svg class="w-6 h-6" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
-                        <path stroke-linecap="round" stroke-linejoin="round" d="M12 9v2m0 4h.01M10.29 3.86l-7.4 12.82A2 2 0 004.62 19.5h14.76a2 2 0 001.73-2.82l-7.4-12.82a2 2 0 00-3.42 0z"/>
-                    </svg>
-                </div>
-                <div class="min-w-0 flex-1">
-                    <h3 class="text-base font-extrabold text-charcoal">Clear Scheduled Shifts?</h3>
-                    <p class="text-xs text-gray-500 mt-1">
-                        This will remove all assigned shifts for <strong class="text-charcoal" x-text="clearModal.label"></strong> and reset their days to Rest Day.
-                    </p>
-                </div>
-            </div>
+        <div @click.outside="clearModalOpen = false" class="bg-white rounded-2xl shadow-xl border border-gray-200 w-full max-w-sm p-4 sm:p-6 space-y-4">
+            <h3 class="text-base font-bold text-charcoal">Clear Scheduled Shifts?</h3>
+            <p class="text-xs sm:text-sm text-gray-600">
+                Are you sure you want to remove all Mon–Sat shifts for <strong class="text-charcoal" x-text="clearForm.target_label"></strong>?
+            </p>
 
-            <form method="POST" action="{{ $schedulesCopyUrl }}" class="flex items-center justify-end gap-2.5 pt-2">
+            <form method="POST" action="{{ $schedulesCopyUrl }}" class="flex items-center justify-end gap-2 pt-2">
                 @csrf
                 <input type="hidden" name="copy_mode" value="clear">
-                <input type="hidden" name="employee_id" :value="clearModal.employeeId || ''">
+                <input type="hidden" name="employee_id" :value="clearForm.employee_id">
 
-                <button
-                    type="button"
-                    @click="clearModal.open = false"
-                    class="px-4 py-2 bg-softbg hover:bg-gray-200 text-charcoal text-xs sm:text-sm font-semibold rounded-xl transition cursor-pointer"
-                >
+                <button type="button" @click="clearModalOpen = false" class="px-4 py-2 rounded-xl bg-softbg hover:bg-gray-200 text-charcoal text-xs sm:text-sm font-semibold cursor-pointer">
                     Cancel
                 </button>
-                <button
-                    type="submit"
-                    class="px-5 py-2 bg-alertred hover:bg-red-700 text-white text-xs sm:text-sm font-bold rounded-xl shadow-sm transition cursor-pointer"
-                >
+                <button type="submit" class="px-4 py-2 rounded-xl bg-alertred hover:bg-red-700 text-white text-xs sm:text-sm font-bold shadow-sm cursor-pointer">
                     Yes, Clear Shifts
                 </button>
             </form>
@@ -1139,142 +993,142 @@
 </div>
 
 <style>
-    [x-cloak] { display: none !important; }
+    .no-scrollbar::-webkit-scrollbar { display: none; }
+    .no-scrollbar { -ms-overflow-style: none; scrollbar-width: none; }
 </style>
 
 <script>
-    function dailyScheduleBoard(config) {
-        const defaultWeek = () => ({
-            Monday:    { active: false, start_time: '07:00', end_time: '16:30' },
-            Tuesday:   { active: false, start_time: '07:00', end_time: '16:30' },
-            Wednesday: { active: false, start_time: '07:00', end_time: '16:30' },
-            Thursday:  { active: false, start_time: '07:00', end_time: '16:30' },
-            Friday:    { active: false, start_time: '07:00', end_time: '16:30' },
-            Saturday:  { active: false, start_time: '07:00', end_time: '16:30' },
-            Sunday:    { active: false, start_time: '07:00', end_time: '16:30' },
-        });
+function dailyScheduleBoard(config) {
+    return {
+        allIds: config.allIds || [],
+        searchableStaff: config.searchableStaff || [],
+        daysOfWeek: config.daysOfWeek || ['Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday'],
+        todayName: config.todayName || 'Monday',
+        tomorrowName: config.tomorrowName || 'Tuesday',
+        defaultDispatchDays: config.defaultDispatchDays || ['Monday'],
+        mobileDayFilter: 'all',
 
-        return {
-            allIds: config.allIds || [],
-            todayName: config.todayName || 'Monday',
-            tomorrowName: config.tomorrowName || 'Tuesday',
+        cellModalOpen: false,
+        cellForm: {
+            employee_id: '',
+            employee_name: '',
+            day_of_week: 'Monday',
+            date_label: '',
+            is_rest: false,
+            start_time: '07:00',
+            end_time: '16:30',
+            grace_period_minutes: 15,
+        },
 
-            cellModal: {
-                open: false,
-                employee_id: '',
-                employee_name: '',
-                day_of_week: '',
-                date_label: '',
-                has_shift: false,
-                start_time: '07:00',
-                end_time: '16:30',
-                grace_period_minutes: 15,
-            },
+        empWeekModalOpen: false,
+        empWeekForm: {
+            employee_id: '',
+            employee_name: '',
+            grace_period_minutes: 15,
+            week: {},
+        },
 
-            dispatchModal: {
-                open: false,
-                empFilter: '',
-                selectedDays: [config.todayName || 'Monday'],
-                selectedEmployees: [],
-                start_time: '07:00',
-                end_time: '16:30',
-                grace_period_minutes: 15,
-            },
+        dispatchModalOpen: false,
+        dispatchSearch: '',
+        dispatchForm: {
+            days: config.defaultDispatchDays || ['Monday'],
+            start_time: '07:00',
+            end_time: '16:30',
+            grace_period_minutes: 15,
+            employee_ids: [],
+        },
 
-            copyDayModal: {
-                open: false,
-                sourceDay: config.todayName || 'Monday',
-                targetDays: [config.tomorrowName || 'Tuesday'],
-            },
+        copyDayModalOpen: false,
+        copyDayForm: {
+            source_day: config.todayName || 'Monday',
+        },
 
-            empWeekModal: {
-                open: false,
-                employee_id: '',
-                employee_name: '',
-                grace_period_minutes: 15,
-                week: defaultWeek(),
-            },
+        copyEmpModalOpen: false,
+        copyEmpForm: {
+            source_employee_id: '',
+        },
 
-            copyEmpModal: {
-                open: false,
-                sourceId: '',
-                targetIds: [],
-            },
+        clearModalOpen: false,
+        clearForm: {
+            employee_id: '',
+            target_label: 'All Employees',
+        },
 
-            clearModal: {
-                open: false,
-                employeeId: null,
-                label: 'All Employees',
-            },
+        matchesDispatchSearch(empId) {
+            const term = (this.dispatchSearch || '').trim().toLowerCase();
+            if (!term) return true;
+            const staff = this.searchableStaff.find((s) => s.id === String(empId));
+            if (!staff) return true;
+            return staff.name.includes(term) || staff.position.includes(term);
+        },
 
-            openCellModal(data) {
-                this.cellModal = {
-                    open: true,
-                    ...data,
-                };
-            },
+        visibleDispatchStaffCount() {
+            const term = (this.dispatchSearch || '').trim().toLowerCase();
+            if (!term) return this.searchableStaff.length;
+            return this.searchableStaff.filter((s) => s.name.includes(term) || s.position.includes(term)).length;
+        },
 
-            openDispatchModal(days) {
-                this.dispatchModal = {
-                    open: true,
-                    empFilter: '',
-                    selectedDays: days || [this.todayName],
-                    selectedEmployees: [],
+        selectVisibleDispatchStaff() {
+            const term = (this.dispatchSearch || '').trim().toLowerCase();
+            if (!term) {
+                this.dispatchForm.employee_ids = [...this.allIds];
+                return;
+            }
+            const visibleIds = this.searchableStaff
+                .filter((s) => s.name.includes(term) || s.position.includes(term))
+                .map((s) => s.id);
+            const merged = new Set([...this.dispatchForm.employee_ids.map(String), ...visibleIds]);
+            this.dispatchForm.employee_ids = Array.from(merged);
+        },
+
+        openCellModal(payload) {
+            this.cellForm = { ...payload };
+            this.cellModalOpen = true;
+        },
+
+        openEmployeeWeekModal(payload) {
+            this.empWeekForm = {
+                employee_id: payload.employee_id,
+                employee_name: payload.employee_name,
+                grace_period_minutes: payload.grace_period_minutes ?? 15,
+                week: JSON.parse(JSON.stringify(payload.week || {})),
+            };
+            this.empWeekModalOpen = true;
+        },
+
+        applyStandardMonSat() {
+            this.daysOfWeek.forEach((day) => {
+                this.empWeekForm.week[day] = {
+                    active: true,
                     start_time: '07:00',
                     end_time: '16:30',
-                    grace_period_minutes: 15,
                 };
-            },
+            });
+        },
 
-            openCopyDayModal() {
-                this.copyDayModal = {
-                    open: true,
-                    sourceDay: this.todayName,
-                    targetDays: [this.tomorrowName],
-                };
-            },
+        openDispatchModal(days) {
+            this.dispatchSearch = '';
+            this.dispatchForm.days = Array.isArray(days) && days.length ? [...days] : [...this.defaultDispatchDays];
+            this.dispatchForm.employee_ids = [];
+            this.dispatchModalOpen = true;
+        },
 
-            openEmployeeWeekModal(data) {
-                this.empWeekModal = {
-                    open: true,
-                    employee_id: data.employee_id,
-                    employee_name: data.employee_name,
-                    grace_period_minutes: data.grace_period_minutes || 15,
-                    week: Object.assign(defaultWeek(), data.week || {}),
-                };
-            },
+        openCopyDayModal() {
+            this.copyDayForm.source_day = this.todayName;
+            this.copyDayModalOpen = true;
+        },
 
-            applyPresetToEmpWeek(activeDays, startTime, endTime) {
-                Object.keys(this.empWeekModal.week).forEach((day) => {
-                    this.empWeekModal.week[day].active = activeDays.includes(day);
-                    if (activeDays.includes(day)) {
-                        this.empWeekModal.week[day].start_time = startTime;
-                        this.empWeekModal.week[day].end_time = endTime;
-                    }
-                });
-            },
+        openCopyEmployeeModal(empId) {
+            this.copyEmpForm.source_employee_id = String(empId);
+            this.copyEmpModalOpen = true;
+        },
 
-            openCopyEmployeeModal(sourceId) {
-                this.copyEmpModal = {
-                    open: true,
-                    sourceId: String(sourceId),
-                    targetIds: [],
-                };
-            },
-
-            openClearModal(employeeId, label) {
-                this.clearModal = {
-                    open: true,
-                    employeeId: employeeId,
-                    label: label,
-                };
-            },
-
-            matchesFilter(text, query) {
-                if (!query || query.trim() === '') return true;
-                return text.toLowerCase().includes(query.trim().toLowerCase());
-            },
-        };
-    }
+        openClearModal(empId, label) {
+            this.clearForm.employee_id = empId ? String(empId) : '';
+            this.clearForm.target_label = label || 'All Employees';
+            this.clearModalOpen = true;
+        },
+    };
+}
 </script>
 @endsection
