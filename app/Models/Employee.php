@@ -45,14 +45,14 @@ class Employee extends Model
     }
 
     // Generate a unique 4-digit PIN (e.g., 0482)
-    public static function generateUniquePin(): string
-    {
-        do {
-            $pin = str_pad((string) random_int(0, 9999), 4, '0', STR_PAD_LEFT);
-        } while (self::withTrashed()->where('pin_code', $pin)->exists());
+public static function generateUniquePin(): string
+{
+    do {
+        $pin = str_pad((string) random_int(100000, 999999), 6, '0', STR_PAD_LEFT);
+    } while (static::withTrashed()->where('pin_code', $pin)->exists());
 
-        return $pin;
-    }
+    return $pin;
+}
     public function schedules()
 {
     return $this->hasMany(Schedule::class);

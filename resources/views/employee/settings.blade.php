@@ -9,7 +9,7 @@
     $user     = $user ?? auth()->user();
 @endphp
 
-<div x-data="employeeSettings()" class="max-w-4xl space-y-6">
+<div x-data="employeeSettings()" class="w-full max-w-4xl mx-auto space-y-6">
 
     <!-- Flash Banners -->
     @if(session('success'))
@@ -35,59 +35,61 @@
         <!-- =============================================================== -->
         <!-- LEFT COLUMN: READ-ONLY EMPLOYEE PROFILE & ATTENDANCE ID         -->
         <!-- =============================================================== -->
-        <div class="lg:col-span-5 bg-white rounded-2xl shadow-sm border border-gray-200 p-5 sm:p-6 space-y-5">
-            <div class="flex items-center gap-3.5 border-b border-gray-100 pb-4">
-                @if(!empty($employee?->photo_path))
-                    <img
-                        src="{{ asset('storage/' . $employee->photo_path) }}"
-                        alt="{{ $employee->full_name }}"
-                        class="w-14 h-14 rounded-2xl object-cover border border-gray-200 shrink-0"
-                    >
-                @else
-                    <div class="w-14 h-14 rounded-2xl bg-forest text-white flex items-center justify-center font-extrabold text-xl shrink-0">
-                        {{ strtoupper(substr($employee->full_name ?? $user->name, 0, 1)) }}
-                    </div>
-                @endif
+        <div class="lg:col-span-5 bg-white rounded-2xl shadow-sm border border-gray-200 p-5 sm:p-6 flex flex-col justify-between space-y-5">
+            <div class="space-y-5">
+                <div class="flex items-center gap-3.5 border-b border-gray-100 pb-4">
+                    @if(!empty($employee?->photo_path))
+                        <img
+                            src="{{ asset('storage/' . $employee->photo_path) }}"
+                            alt="{{ $employee->full_name }}"
+                            class="w-14 h-14 rounded-2xl object-cover border border-gray-200 shrink-0"
+                        >
+                    @else
+                        <div class="w-14 h-14 rounded-2xl bg-forest text-white flex items-center justify-center font-extrabold text-xl shrink-0">
+                            {{ strtoupper(substr($employee->full_name ?? $user->name, 0, 1)) }}
+                        </div>
+                    @endif
 
-                <div class="min-w-0">
-                    <h2 class="text-base font-bold text-charcoal truncate">
-                        {{ $employee->full_name ?? $user->name }}
-                    </h2>
-                    <p class="text-xs text-gray-500 truncate">
-                        {{ $employee->position ?? 'Employee' }}
-                    </p>
+                    <div class="min-w-0">
+                        <h2 class="text-base font-bold text-charcoal truncate">
+                            {{ $employee->full_name ?? $user->name }}
+                        </h2>
+                        <p class="text-xs text-gray-500 truncate">
+                            {{ $employee->position ?? 'Employee' }}
+                        </p>
+                    </div>
+                </div>
+
+                <div class="space-y-3 text-xs">
+                    <div class="p-3 rounded-xl bg-softbg border border-gray-200">
+                        <span class="block text-[10px] font-bold uppercase tracking-wider text-gray-400">Login Email</span>
+                        <span class="block font-semibold text-charcoal mt-0.5 break-all">{{ $user->email }}</span>
+                    </div>
+
+                    <div class="grid grid-cols-2 gap-2.5">
+                        <div class="p-3 rounded-xl bg-softbg border border-gray-200">
+                            <span class="block text-[10px] font-bold uppercase tracking-wider text-gray-400">QR Code ID</span>
+                            <span class="block font-mono font-bold text-charcoal mt-0.5">{{ $employee->qr_code ?? '—' }}</span>
+                        </div>
+
+                        <div class="p-3 rounded-xl bg-softbg border border-gray-200">
+                            <span class="block text-[10px] font-bold uppercase tracking-wider text-gray-400">6-Digit PIN</span>
+                            <span class="block font-mono font-bold text-forest mt-0.5">{{ $employee->pin_code ?? '—' }}</span>
+                        </div>
+                    </div>
+
+                    @if(!empty($employee?->date_hired))
+                        <div class="p-3 rounded-xl bg-softbg border border-gray-200">
+                            <span class="block text-[10px] font-bold uppercase tracking-wider text-gray-400">Date Hired</span>
+                            <span class="block font-semibold text-charcoal mt-0.5">
+                                {{ \Carbon\Carbon::parse($employee->date_hired)->format('F d, Y') }}
+                            </span>
+                        </div>
+                    @endif
                 </div>
             </div>
 
-            <div class="space-y-3 text-xs">
-                <div class="p-3 rounded-xl bg-softbg border border-gray-200">
-                    <span class="block text-[10px] font-bold uppercase tracking-wider text-gray-400">Login Email</span>
-                    <span class="block font-semibold text-charcoal mt-0.5 break-all">{{ $user->email }}</span>
-                </div>
-
-                <div class="grid grid-cols-2 gap-2.5">
-                    <div class="p-3 rounded-xl bg-softbg border border-gray-200">
-                        <span class="block text-[10px] font-bold uppercase tracking-wider text-gray-400">QR Code ID</span>
-                        <span class="block font-mono font-bold text-charcoal mt-0.5">{{ $employee->qr_code ?? '—' }}</span>
-                    </div>
-
-                    <div class="p-3 rounded-xl bg-softbg border border-gray-200">
-                        <span class="block text-[10px] font-bold uppercase tracking-wider text-gray-400">Backup PIN</span>
-                        <span class="block font-mono font-bold text-forest mt-0.5">{{ $employee->pin_code ?? '—' }}</span>
-                    </div>
-                </div>
-
-                @if(!empty($employee?->date_hired))
-                    <div class="p-3 rounded-xl bg-softbg border border-gray-200">
-                        <span class="block text-[10px] font-bold uppercase tracking-wider text-gray-400">Date Hired</span>
-                        <span class="block font-semibold text-charcoal mt-0.5">
-                            {{ \Carbon\Carbon::parse($employee->date_hired)->format('F d, Y') }}
-                        </span>
-                    </div>
-                @endif
-            </div>
-
-            <p class="text-[11px] text-gray-400 leading-relaxed pt-1">
+            <p class="text-[11px] text-gray-400 leading-relaxed pt-2 border-t border-gray-100">
                 Need to update your name, email, or lost QR ID card? Please contact an <strong>Admin (Owner/Manager)</strong>.
             </p>
         </div>

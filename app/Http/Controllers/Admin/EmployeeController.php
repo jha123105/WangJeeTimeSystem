@@ -105,13 +105,13 @@ class EmployeeController extends Controller
                 'contact_number' => $validated['contact_number'] ?? null,
                 'date_hired'     => $validated['date_hired'],
                 'qr_code'        => Employee::generateUniqueQr(),
-                'pin_code'       => Employee::generateUniquePin(),
+                'pin_code'       => $this->generateUniqueSixDigitPin(),
                 'photo_path'     => $photoPath,
             ]);
         });
 
         return redirect()->route('admin.employees.index')
-            ->with('success', 'Employee added with unique QR code, 4-digit PIN, and portal login.');
+            ->with('success', 'Employee added with unique QR code, 6-digit PIN, and portal login.');
     }
 
     public function update(Request $request, Employee $employee)
@@ -119,7 +119,6 @@ class EmployeeController extends Controller
         $validated = $request->validate([
             'full_name'      => ['required', 'string', 'max:255'],
             'email'          => ['required', 'email', 'unique:users,email,' . $employee->user_id],
-            'password'       => ['nullable', 'string', 'min:6'],
             'position'       => ['required', 'string', 'max:100'],
             'contact_number' => ['nullable', 'string', 'max:30'],
             'date_hired'     => ['required', 'date'],
@@ -128,14 +127,10 @@ class EmployeeController extends Controller
 
         DB::transaction(function () use ($validated, $request, $employee) {
             if ($employee->user) {
-                $userUpdates = [
+                $employee->user->update([
                     'name'  => trim($validated['full_name']),
                     'email' => strtolower(trim($validated['email'])),
-                ];
-                if (!empty($validated['password'])) {
-                    $userUpdates['password'] = Hash::make($validated['password']);
-                }
-                $employee->user->update($userUpdates);
+                ]);
             }
 
             if ($request->hasFile('photo')) {
@@ -151,12 +146,8 @@ class EmployeeController extends Controller
             ]);
         });
 
-        $msg = !empty($validated['password'])
-            ? "Updated {$employee->full_name} and set their new login password."
-            : 'Employee profile updated successfully.';
-
         return redirect()->route('admin.employees.index')
-            ->with('success', $msg);
+            ->with('success', 'Employee profile updated successfully.');
     }
 
     // Archive employee & revoke login access (Soft Delete)
@@ -186,5 +177,14 @@ class EmployeeController extends Controller
         ])->setPaper([0, 0, 260, 410], 'portrait');
 
         return $pdf->stream("ID-Card-{$employee->qr_code}.pdf");
+    }
+
+    private function generateUniqueSixDigitPin(): string
+    {
+        do {
+            $pin = str_pad((string) random_int(100000, 999999), 6, '0', STR_PAD_LEFT);
+        } while (Employee::withTrashed()->where('pin_code', $pin)->exists());
+
+        return $pin;
     }
 }

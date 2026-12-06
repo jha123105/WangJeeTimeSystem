@@ -140,11 +140,11 @@
     <!-- EMPLOYEE LIST CONTAINER -->
     <div class="bg-white rounded-2xl shadow-sm border border-gray-200 overflow-visible">
 
-        <!-- MOBILE VIEW: STACKED EMPLOYEE CARDS WITH AVATAR & 3-DOT MENU -->
+        <!-- MOBILE VIEW: STACKED EMPLOYEE CARDS WITH HIDDEN QR & PIN EYE TOGGLES -->
         <div class="md:hidden divide-y divide-gray-200">
             @forelse($employees as $emp)
                 @php [$photoUrl, $initials] = $resolveAvatar($emp); @endphp
-                <div class="p-4 flex items-start justify-between gap-3">
+                <div x-data="{ showQr: false, showPin: false }" class="p-4 flex items-start justify-between gap-3">
                     <div class="flex items-start gap-3 min-w-0 flex-1">
                         <!-- Avatar / Initials -->
                         <div class="relative w-11 h-11 rounded-full bg-forest/15 text-forest font-extrabold text-sm flex items-center justify-center shrink-0 overflow-hidden border border-forest/20 mt-0.5">
@@ -168,13 +168,46 @@
                                 </p>
                             </div>
 
+                            <!-- QR & 6-Digit PIN Pills with Show/Hide Eye Buttons (Default Hidden) -->
                             <div class="flex flex-wrap items-center gap-2 pt-0.5">
-                                <span class="font-mono text-[11px] font-bold px-2 py-0.5 rounded bg-softbg border border-gray-200 text-charcoal">
-                                    {{ $emp->qr_code }}
+                                <!-- QR Toggle Pill -->
+                                <span class="inline-flex items-center gap-1.5 font-mono text-[11px] font-bold px-2 py-0.5 rounded bg-softbg border border-gray-200 text-charcoal">
+                                    <span x-text="showQr ? {{ \Illuminate\Support\Js::from($emp->qr_code) }} : '••••••••'">••••••••</span>
+                                    <button
+                                        type="button"
+                                        @click="showQr = !showQr"
+                                        :aria-label="showQr ? 'Hide QR code' : 'Show QR code'"
+                                        class="text-gray-400 hover:text-charcoal cursor-pointer"
+                                    >
+                                        <svg x-show="!showQr" class="w-3.5 h-3.5" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+                                            <path stroke-linecap="round" stroke-linejoin="round" d="M15 12a3 3 0 11-6 0 3 3 0 016 0z"/>
+                                            <path stroke-linecap="round" stroke-linejoin="round" d="M2.458 12C3.732 7.943 7.523 5 12 5c4.478 0 8.268 2.943 9.542 7-1.274 4.057-5.064 7-9.542 7-4.477 0-8.268-2.943-9.542-7z"/>
+                                        </svg>
+                                        <svg x-show="showQr" x-cloak class="w-3.5 h-3.5" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+                                            <path stroke-linecap="round" stroke-linejoin="round" d="M13.875 18.825A10.05 10.05 0 0112 19c-4.478 0-8.268-2.943-9.543-7a9.97 9.97 0 011.563-3.029m5.858.908a3 3 0 114.243 4.243M9.878 9.878l4.242 4.242M9.88 9.88l-3.29-3.29m7.532 7.532l3.29 3.29M3 3l3.59 3.59m0 0A9.953 9.953 0 0112 5c4.478 0 8.268 2.943 9.543 7a10.025 10.025 0 01-4.132 5.411m0 0L21 21"/>
+                                        </svg>
+                                    </button>
                                 </span>
-                                <span class="font-mono text-[11px] font-bold px-2 py-0.5 rounded bg-success/10 text-forest">
-                                    PIN: {{ $emp->pin_code }}
+
+                                <!-- 6-Digit PIN Toggle Pill -->
+                                <span class="inline-flex items-center gap-1.5 font-mono text-[11px] font-bold px-2 py-0.5 rounded bg-success/10 text-forest">
+                                    <span>PIN: <span x-text="showPin ? {{ \Illuminate\Support\Js::from($emp->pin_code) }} : '••••••'">••••••</span></span>
+                                    <button
+                                        type="button"
+                                        @click="showPin = !showPin"
+                                        :aria-label="showPin ? 'Hide PIN' : 'Show PIN'"
+                                        class="text-forest/70 hover:text-forest cursor-pointer"
+                                    >
+                                        <svg x-show="!showPin" class="w-3.5 h-3.5" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+                                            <path stroke-linecap="round" stroke-linejoin="round" d="M15 12a3 3 0 11-6 0 3 3 0 016 0z"/>
+                                            <path stroke-linecap="round" stroke-linejoin="round" d="M2.458 12C3.732 7.943 7.523 5 12 5c4.478 0 8.268 2.943 9.542 7-1.274 4.057-5.064 7-9.542 7-4.477 0-8.268-2.943-9.542-7z"/>
+                                        </svg>
+                                        <svg x-show="showPin" x-cloak class="w-3.5 h-3.5" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+                                            <path stroke-linecap="round" stroke-linejoin="round" d="M13.875 18.825A10.05 10.05 0 0112 19c-4.478 0-8.268-2.943-9.543-7a9.97 9.97 0 011.563-3.029m5.858.908a3 3 0 114.243 4.243M9.878 9.878l4.242 4.242M9.88 9.88l-3.29-3.29m7.532 7.532l3.29 3.29M3 3l3.59 3.59m0 0A9.953 9.953 0 0112 5c4.478 0 8.268 2.943 9.543 7a10.025 10.025 0 01-4.132 5.411m0 0L21 21"/>
+                                        </svg>
+                                    </button>
                                 </span>
+
                                 @if($emp->contact_number)
                                     <span class="text-[11px] text-gray-400">{{ $emp->contact_number }}</span>
                                 @endif
@@ -282,7 +315,7 @@
             @endforelse
         </div>
 
-        <!-- DESKTOP VIEW: EMPLOYEES TABLE WITH AVATAR & 3-DOT DROPDOWN -->
+        <!-- DESKTOP VIEW: EMPLOYEES TABLE WITH HIDDEN QR & 6-DIGIT PIN EYE TOGGLES -->
         <div class="hidden md:block overflow-visible">
             <table class="w-full text-left border-collapse">
                 <thead>
@@ -291,7 +324,7 @@
                         <th class="px-5 py-3.5">Position</th>
                         <th class="px-5 py-3.5">Portal Login Email</th>
                         <th class="px-5 py-3.5">QR Code</th>
-                        <th class="px-5 py-3.5">4-Digit PIN</th>
+                        <th class="px-5 py-3.5">6-Digit PIN</th>
                         <th class="px-5 py-3.5">Date Hired</th>
                         <th class="px-5 py-3.5 text-right w-16">Actions</th>
                     </tr>
@@ -299,7 +332,7 @@
                 <tbody class="divide-y divide-gray-100 text-sm text-charcoal">
                     @forelse($employees as $emp)
                         @php [$photoUrl, $initials] = $resolveAvatar($emp); @endphp
-                        <tr class="hover:bg-softbg/60 transition">
+                        <tr x-data="{ showQr: false, showPin: false }" class="hover:bg-softbg/60 transition">
                             <td class="px-5 py-3.5 whitespace-nowrap">
                                 <div class="flex items-center gap-3">
                                     <!-- Profile Photo or Initials Avatar -->
@@ -327,12 +360,51 @@
                             <td class="px-5 py-3.5 text-xs text-problue font-medium">
                                 {{ $emp->user?->email ?? ($emp->email ?? '—') }}
                             </td>
+
+                            <!-- QR Code Cell (Hidden by Default + Eye Toggle) -->
                             <td class="px-5 py-3.5 font-mono text-xs font-semibold whitespace-nowrap">
-                                <span class="px-2.5 py-1 rounded-md bg-softbg border border-gray-200">{{ $emp->qr_code }}</span>
+                                <div class="inline-flex items-center gap-2 px-2.5 py-1 rounded-md bg-softbg border border-gray-200">
+                                    <span x-text="showQr ? {{ \Illuminate\Support\Js::from($emp->qr_code) }} : '••••••••'">••••••••</span>
+                                    <button
+                                        type="button"
+                                        @click="showQr = !showQr"
+                                        :title="showQr ? 'Hide QR Code' : 'Show QR Code'"
+                                        :aria-label="showQr ? 'Hide QR Code' : 'Show QR Code'"
+                                        class="text-gray-400 hover:text-charcoal transition cursor-pointer"
+                                    >
+                                        <svg x-show="!showQr" class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+                                            <path stroke-linecap="round" stroke-linejoin="round" d="M15 12a3 3 0 11-6 0 3 3 0 016 0z"/>
+                                            <path stroke-linecap="round" stroke-linejoin="round" d="M2.458 12C3.732 7.943 7.523 5 12 5c4.478 0 8.268 2.943 9.542 7-1.274 4.057-5.064 7-9.542 7-4.477 0-8.268-2.943-9.542-7z"/>
+                                        </svg>
+                                        <svg x-show="showQr" x-cloak class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+                                            <path stroke-linecap="round" stroke-linejoin="round" d="M13.875 18.825A10.05 10.05 0 0112 19c-4.478 0-8.268-2.943-9.543-7a9.97 9.97 0 011.563-3.029m5.858.908a3 3 0 114.243 4.243M9.878 9.878l4.242 4.242M9.88 9.88l-3.29-3.29m7.532 7.532l3.29 3.29M3 3l3.59 3.59m0 0A9.953 9.953 0 0112 5c4.478 0 8.268 2.943 9.543 7a10.025 10.025 0 01-4.132 5.411m0 0L21 21"/>
+                                        </svg>
+                                    </button>
+                                </div>
                             </td>
+
+                            <!-- 6-Digit PIN Cell (Hidden by Default + Eye Toggle) -->
                             <td class="px-5 py-3.5 font-mono text-xs font-bold text-forest whitespace-nowrap">
-                                {{ $emp->pin_code }}
+                                <div class="inline-flex items-center gap-2 px-2.5 py-1 rounded-md bg-success/10 border border-forest/15">
+                                    <span x-text="showPin ? {{ \Illuminate\Support\Js::from($emp->pin_code) }} : '••••••'">••••••</span>
+                                    <button
+                                        type="button"
+                                        @click="showPin = !showPin"
+                                        :title="showPin ? 'Hide 6-Digit PIN' : 'Show 6-Digit PIN'"
+                                        :aria-label="showPin ? 'Hide 6-Digit PIN' : 'Show 6-Digit PIN'"
+                                        class="text-forest/70 hover:text-forest transition cursor-pointer"
+                                    >
+                                        <svg x-show="!showPin" class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+                                            <path stroke-linecap="round" stroke-linejoin="round" d="M15 12a3 3 0 11-6 0 3 3 0 016 0z"/>
+                                            <path stroke-linecap="round" stroke-linejoin="round" d="M2.458 12C3.732 7.943 7.523 5 12 5c4.478 0 8.268 2.943 9.542 7-1.274 4.057-5.064 7-9.542 7-4.477 0-8.268-2.943-9.542-7z"/>
+                                        </svg>
+                                        <svg x-show="showPin" x-cloak class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+                                            <path stroke-linecap="round" stroke-linejoin="round" d="M13.875 18.825A10.05 10.05 0 0112 19c-4.478 0-8.268-2.943-9.543-7a9.97 9.97 0 011.563-3.029m5.858.908a3 3 0 114.243 4.243M9.878 9.878l4.242 4.242M9.88 9.88l-3.29-3.29m7.532 7.532l3.29 3.29M3 3l3.59 3.59m0 0A9.953 9.953 0 0112 5c4.478 0 8.268 2.943 9.543 7a10.025 10.025 0 01-4.132 5.411m0 0L21 21"/>
+                                        </svg>
+                                    </button>
+                                </div>
                             </td>
+
                             <td class="px-5 py-3.5 text-xs text-gray-500 whitespace-nowrap">
                                 {{ $emp->date_hired ? \Carbon\Carbon::parse($emp->date_hired)->format('M d, Y') : '—' }}
                             </td>
@@ -443,162 +515,76 @@
         </div>
 
         @if($employees->hasPages())
-            <div class="px-4 sm:px-5 py-3 border-t border-gray-100">
+            <div class="px-4 sm:px-5 py-3.5 border-t border-gray-200 bg-gray-50">
                 {{ $employees->links() }}
             </div>
         @endif
     </div>
 
     <!-- =================================================================== -->
-    <!-- MODAL 1: ADD EMPLOYEE                                               -->
+    <!-- MODAL 1: ADD NEW EMPLOYEE                                           -->
     <!-- =================================================================== -->
     <div
-        x-show="addModal.open"
+        x-show="addModalOpen"
         x-cloak
-        class="fixed inset-0 !mt-0 z-50 flex items-center justify-center bg-black/50 backdrop-blur-xs p-4"
-        @keydown.escape.window="addModal.open = false"
+        class="fixed inset-0 !mt-0 z-50 flex items-center justify-center bg-black/50 backdrop-blur-xs p-3 sm:p-4 overflow-y-auto"
+        @keydown.escape.window="addModalOpen = false"
     >
-        <div
-            @click.outside="addModal.open = false"
-            class="bg-white rounded-2xl shadow-xl border border-gray-200 w-full max-w-lg max-h-[90vh] overflow-y-auto p-5 sm:p-6 space-y-4"
-        >
+        <div @click.outside="addModalOpen = false" class="bg-white rounded-2xl shadow-xl border border-gray-200 w-full max-w-lg my-auto p-5 sm:p-6 space-y-4">
             <div class="flex items-center justify-between border-b border-gray-100 pb-3">
                 <div>
                     <h3 class="text-base font-bold text-charcoal">Add New Employee</h3>
-                    <p class="text-xs text-gray-500">Creates Employee Portal login, unique QR code, and 4-digit PIN.</p>
+                    <p class="text-xs text-gray-500">Auto-generates a unique QR ID and 6-digit PIN.</p>
                 </div>
-                <button type="button" @click="addModal.open = false" class="text-gray-400 hover:text-charcoal text-lg font-bold cursor-pointer">
-                    ✕
-                </button>
+                <button type="button" @click="addModalOpen = false" class="w-8 h-8 rounded-lg hover:bg-gray-100 text-gray-400 hover:text-charcoal text-lg font-bold flex items-center justify-center cursor-pointer">✕</button>
             </div>
 
-            <form method="POST" action="{{ route('admin.employees.store') }}" enctype="multipart/form-data" class="space-y-4">
+            <form method="POST" action="{{ route('admin.employees.store') }}" enctype="multipart/form-data" class="space-y-3.5">
                 @csrf
 
-                <div class="grid grid-cols-1 sm:grid-cols-2 gap-3.5">
+                <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
                     <div>
-                        <label class="block text-xs font-semibold text-charcoal mb-1">Full Name *</label>
-                        <input
-                            type="text"
-                            name="full_name"
-                            required
-                            placeholder="e.g., Juan Dela Cruz"
-                            class="w-full px-3.5 py-2 bg-softbg border border-gray-300 rounded-xl text-sm text-charcoal"
-                        >
+                        <label class="block text-xs font-bold text-charcoal mb-1">Full Name *</label>
+                        <input type="text" name="full_name" required placeholder="Juan Dela Cruz" class="w-full px-3.5 py-2 bg-softbg border border-gray-300 rounded-xl text-sm text-charcoal focus:bg-white focus:outline-none focus:border-forest">
                     </div>
-
                     <div>
-                        <label class="block text-xs font-semibold text-charcoal mb-1">Position *</label>
-                        <input
-                            type="text"
-                            name="position"
-                            required
-                            placeholder="e.g., Field Technician"
-                            class="w-full px-3.5 py-2 bg-softbg border border-gray-300 rounded-xl text-sm text-charcoal"
-                        >
+                        <label class="block text-xs font-bold text-charcoal mb-1">Position *</label>
+                        <input type="text" name="position" required placeholder="Field Technician" class="w-full px-3.5 py-2 bg-softbg border border-gray-300 rounded-xl text-sm text-charcoal focus:bg-white focus:outline-none focus:border-forest">
+                    </div>
+                </div>
+
+                <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                    <div>
+                        <label class="block text-xs font-bold text-charcoal mb-1">Portal Login Email *</label>
+                        <input type="email" name="email" required placeholder="juan@wangjee.com" class="w-full px-3.5 py-2 bg-softbg border border-gray-300 rounded-xl text-sm text-charcoal focus:bg-white focus:outline-none focus:border-forest">
+                    </div>
+                    <div>
+                        <label class="block text-xs font-bold text-charcoal mb-1">Initial Password *</label>
+                        <input type="password" name="password" required minlength="6" placeholder="Min. 6 characters" class="w-full px-3.5 py-2 bg-softbg border border-gray-300 rounded-xl text-sm text-charcoal focus:bg-white focus:outline-none focus:border-forest">
+                    </div>
+                </div>
+
+                <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                    <div>
+                        <label class="block text-xs font-bold text-charcoal mb-1">Contact Number</label>
+                        <input type="text" name="contact_number" placeholder="09XX XXX XXXX" class="w-full px-3.5 py-2 bg-softbg border border-gray-300 rounded-xl text-sm text-charcoal focus:bg-white focus:outline-none focus:border-forest">
+                    </div>
+                    <div>
+                        <label class="block text-xs font-bold text-charcoal mb-1">Date Hired *</label>
+                        <input type="date" name="date_hired" value="{{ now()->toDateString() }}" required class="w-full px-3.5 py-2 bg-softbg border border-gray-300 rounded-xl text-sm text-charcoal focus:bg-white focus:outline-none focus:border-forest">
                     </div>
                 </div>
 
                 <div>
-                    <label class="block text-xs font-semibold text-charcoal mb-1">Login Email Address *</label>
-                    <input
-                        type="email"
-                        name="email"
-                        required
-                        placeholder="employee@wangjee.com"
-                        class="w-full px-3.5 py-2 bg-softbg border border-gray-300 rounded-xl text-sm text-charcoal"
-                    >
+                    <label class="block text-xs font-bold text-charcoal mb-1">Profile Photo (Optional)</label>
+                    <input type="file" name="photo" accept="image/*" class="w-full text-xs text-gray-500 file:mr-3 file:py-2 file:px-3.5 file:rounded-xl file:border-0 file:text-xs file:font-semibold file:bg-forest/10 file:text-forest hover:file:bg-forest/20 cursor-pointer">
                 </div>
 
-                <div>
-                    <div class="flex items-center justify-between mb-1">
-                        <label class="block text-xs font-semibold text-charcoal">Portal Login Password *</label>
-                        <button
-                            type="button"
-                            @click="addModal.password = 'password'; addModal.showPassword = true"
-                            class="text-[11px] font-semibold text-problue hover:underline cursor-pointer"
-                        >
-                            Set Default ("password")
-                        </button>
-                    </div>
-                    <div class="relative">
-                        <input
-                            :type="addModal.showPassword ? 'text' : 'password'"
-                            name="password"
-                            x-model="addModal.password"
-                            required
-                            minlength="6"
-                            placeholder="Minimum 6 characters"
-                            class="w-full px-3.5 py-2 pr-16 bg-softbg border border-gray-300 rounded-xl text-sm text-charcoal"
-                        >
-                        <button
-                            type="button"
-                            @click="addModal.showPassword = !addModal.showPassword"
-                            class="absolute right-3 top-1/2 -translate-y-1/2 text-xs font-semibold text-gray-500 hover:text-charcoal cursor-pointer"
-                            x-text="addModal.showPassword ? 'Hide' : 'Show'"
-                        ></button>
-                    </div>
-                </div>
-
-                <div class="grid grid-cols-1 sm:grid-cols-2 gap-3.5">
-                    <div>
-                        <label class="block text-xs font-semibold text-charcoal mb-1">Contact Number</label>
-                        <input
-                            type="text"
-                            name="contact_number"
-                            placeholder="09XX-XXX-XXXX"
-                            class="w-full px-3.5 py-2 bg-softbg border border-gray-300 rounded-xl text-sm text-charcoal"
-                        >
-                    </div>
-
-                    <div>
-                        <label class="block text-xs font-semibold text-charcoal mb-1">Date Hired *</label>
-                        <input
-                            type="date"
-                            name="date_hired"
-                            value="{{ now()->toDateString() }}"
-                            required
-                            class="w-full px-3.5 py-2 bg-softbg border border-gray-300 rounded-xl text-sm text-charcoal"
-                        >
-                    </div>
-                </div>
-
-                <div>
-                    <label class="block text-xs font-semibold text-charcoal mb-1">Profile Photo (Optional)</label>
-                    <div class="flex items-center gap-3">
-                        <div class="w-11 h-11 rounded-full bg-forest/10 text-forest font-bold text-xs flex items-center justify-center shrink-0 overflow-hidden border border-forest/20">
-                            <template x-if="addModal.previewUrl">
-                                <img :src="addModal.previewUrl" alt="Preview" class="w-full h-full object-cover">
-                            </template>
-                            <template x-if="!addModal.previewUrl">
-                                <svg class="w-5 h-5" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
-                                    <path stroke-linecap="round" stroke-linejoin="round" d="M16 7a4 4 0 11-8 0 4 4 0 018 0zM12 14a7 7 0 00-7 7h14a7 7 0 00-7-7z"/>
-                                </svg>
-                            </template>
-                        </div>
-
-                        <input
-                            type="file"
-                            name="photo"
-                            accept="image/*"
-                            @change="previewFile($event, 'add')"
-                            class="w-full text-xs text-gray-600 file:mr-3 file:py-2 file:px-3.5 file:rounded-xl file:border-0 file:text-xs file:font-semibold file:bg-forest/10 file:text-forest hover:file:bg-forest/20 cursor-pointer"
-                        >
-                    </div>
-                </div>
-
-                <div class="flex items-center justify-end gap-2.5 pt-3 border-t border-gray-100">
-                    <button
-                        type="button"
-                        @click="addModal.open = false"
-                        class="px-4 py-2 bg-softbg hover:bg-gray-200 text-charcoal text-xs sm:text-sm font-semibold rounded-xl transition cursor-pointer"
-                    >
+                <div class="flex items-center justify-end gap-2 pt-3 border-t border-gray-100">
+                    <button type="button" @click="addModalOpen = false" class="px-4 py-2 rounded-xl bg-softbg hover:bg-gray-200 text-charcoal text-xs sm:text-sm font-semibold cursor-pointer">
                         Cancel
                     </button>
-                    <button
-                        type="submit"
-                        class="px-5 py-2 bg-forest hover:bg-forest-dark text-white text-xs sm:text-sm font-bold rounded-xl shadow-sm transition cursor-pointer"
-                    >
+                    <button type="submit" class="px-5 py-2 rounded-xl bg-forest hover:bg-forest-dark text-white text-xs sm:text-sm font-bold shadow-sm cursor-pointer">
                         Save Employee
                     </button>
                 </div>
@@ -607,133 +593,70 @@
     </div>
 
     <!-- =================================================================== -->
-    <!-- MODAL 2: EDIT EMPLOYEE DETAILS                                      -->
+    <!-- MODAL 2: EDIT EMPLOYEE PROFILE (NO RESET PASSWORD SECTION)          -->
     <!-- =================================================================== -->
     <div
-        x-show="editModal.open"
+        x-show="editModalOpen"
         x-cloak
-        class="fixed inset-0 !mt-0 z-50 flex items-center justify-center bg-black/50 backdrop-blur-xs p-4"
-        @keydown.escape.window="editModal.open = false"
+        class="fixed inset-0 !mt-0 z-50 flex items-center justify-center bg-black/50 backdrop-blur-xs p-3 sm:p-4 overflow-y-auto"
+        @keydown.escape.window="editModalOpen = false"
     >
-        <div
-            @click.outside="editModal.open = false"
-            class="bg-white rounded-2xl shadow-xl border border-gray-200 w-full max-w-lg max-h-[90vh] overflow-y-auto p-5 sm:p-6 space-y-4"
-        >
+        <div @click.outside="editModalOpen = false" class="bg-white rounded-2xl shadow-xl border border-gray-200 w-full max-w-lg my-auto p-5 sm:p-6 space-y-4">
             <div class="flex items-center justify-between border-b border-gray-100 pb-3">
                 <div class="flex items-center gap-3">
-                    <div class="relative w-10 h-10 rounded-full bg-forest/15 text-forest font-extrabold text-xs flex items-center justify-center shrink-0 overflow-hidden border border-forest/20">
-                        <span x-text="editModal.initials"></span>
-                        <template x-if="editModal.previewUrl || editModal.photo_url">
-                            <img :src="editModal.previewUrl || editModal.photo_url" alt="Avatar" class="absolute inset-0 w-full h-full object-cover">
-                        </template>
+                    <div class="relative w-10 h-10 rounded-full bg-forest/15 text-forest font-extrabold text-xs flex items-center justify-center overflow-hidden border border-forest/20 shrink-0">
+                        <span x-text="editForm.initials"></span>
+                        <img x-show="editForm.photo_url" :src="editForm.photo_url" alt="" class="absolute inset-0 w-full h-full object-cover">
                     </div>
                     <div>
-                        <h3 class="text-base font-bold text-charcoal">Edit Employee Details</h3>
-                        <p class="text-xs text-gray-500" x-text="editModal.full_name"></p>
+                        <h3 class="text-base font-bold text-charcoal">Edit Employee Profile</h3>
+                        <p class="text-xs text-gray-500" x-text="editForm.full_name"></p>
                     </div>
                 </div>
-                <button type="button" @click="editModal.open = false" class="text-gray-400 hover:text-charcoal text-lg font-bold cursor-pointer">
-                    ✕
-                </button>
+                <button type="button" @click="editModalOpen = false" class="w-8 h-8 rounded-lg hover:bg-gray-100 text-gray-400 hover:text-charcoal text-lg font-bold flex items-center justify-center cursor-pointer">✕</button>
             </div>
 
-            <form method="POST" :action="editModal.updateUrl" enctype="multipart/form-data" class="space-y-4">
+            <form method="POST" :action="editForm.updateUrl" enctype="multipart/form-data" class="space-y-3.5">
                 @csrf
                 @method('PUT')
 
-                <div class="grid grid-cols-1 sm:grid-cols-2 gap-3.5">
+                <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
                     <div>
-                        <label class="block text-xs font-semibold text-charcoal mb-1">Full Name *</label>
-                        <input
-                            type="text"
-                            name="full_name"
-                            x-model="editModal.full_name"
-                            required
-                            class="w-full px-3.5 py-2 bg-softbg border border-gray-300 rounded-xl text-sm text-charcoal"
-                        >
+                        <label class="block text-xs font-bold text-charcoal mb-1">Full Name *</label>
+                        <input type="text" name="full_name" x-model="editForm.full_name" required class="w-full px-3.5 py-2 bg-softbg border border-gray-300 rounded-xl text-sm text-charcoal focus:bg-white focus:outline-none focus:border-problue">
                     </div>
-
                     <div>
-                        <label class="block text-xs font-semibold text-charcoal mb-1">Position *</label>
-                        <input
-                            type="text"
-                            name="position"
-                            x-model="editModal.position"
-                            required
-                            class="w-full px-3.5 py-2 bg-softbg border border-gray-300 rounded-xl text-sm text-charcoal"
-                        >
+                        <label class="block text-xs font-bold text-charcoal mb-1">Position *</label>
+                        <input type="text" name="position" x-model="editForm.position" required class="w-full px-3.5 py-2 bg-softbg border border-gray-300 rounded-xl text-sm text-charcoal focus:bg-white focus:outline-none focus:border-problue">
                     </div>
                 </div>
 
                 <div>
-                    <label class="block text-xs font-semibold text-charcoal mb-1">Login Email Address *</label>
-                    <input
-                        type="email"
-                        name="email"
-                        x-model="editModal.email"
-                        required
-                        class="w-full px-3.5 py-2 bg-softbg border border-gray-300 rounded-xl text-sm text-charcoal"
-                    >
+                    <label class="block text-xs font-bold text-charcoal mb-1">Portal Login Email *</label>
+                    <input type="email" name="email" x-model="editForm.email" required class="w-full px-3.5 py-2 bg-softbg border border-gray-300 rounded-xl text-sm text-charcoal focus:bg-white focus:outline-none focus:border-problue">
                 </div>
 
-                <div>
-                    <label class="block text-xs font-semibold text-charcoal mb-1">Reset Password (Leave blank to keep current)</label>
-                    <input
-                        type="password"
-                        name="password"
-                        minlength="6"
-                        placeholder="New password (optional)"
-                        class="w-full px-3.5 py-2 bg-softbg border border-gray-300 rounded-xl text-sm text-charcoal"
-                    >
-                </div>
-
-                <div class="grid grid-cols-1 sm:grid-cols-2 gap-3.5">
+                <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
                     <div>
-                        <label class="block text-xs font-semibold text-charcoal mb-1">Contact Number</label>
-                        <input
-                            type="text"
-                            name="contact_number"
-                            x-model="editModal.contact_number"
-                            placeholder="09XX-XXX-XXXX"
-                            class="w-full px-3.5 py-2 bg-softbg border border-gray-300 rounded-xl text-sm text-charcoal"
-                        >
+                        <label class="block text-xs font-bold text-charcoal mb-1">Contact Number</label>
+                        <input type="text" name="contact_number" x-model="editForm.contact_number" class="w-full px-3.5 py-2 bg-softbg border border-gray-300 rounded-xl text-sm text-charcoal focus:bg-white focus:outline-none focus:border-problue">
                     </div>
-
                     <div>
-                        <label class="block text-xs font-semibold text-charcoal mb-1">Date Hired *</label>
-                        <input
-                            type="date"
-                            name="date_hired"
-                            x-model="editModal.date_hired"
-                            required
-                            class="w-full px-3.5 py-2 bg-softbg border border-gray-300 rounded-xl text-sm text-charcoal"
-                        >
+                        <label class="block text-xs font-bold text-charcoal mb-1">Date Hired *</label>
+                        <input type="date" name="date_hired" x-model="editForm.date_hired" required class="w-full px-3.5 py-2 bg-softbg border border-gray-300 rounded-xl text-sm text-charcoal focus:bg-white focus:outline-none focus:border-problue">
                     </div>
                 </div>
 
                 <div>
-                    <label class="block text-xs font-semibold text-charcoal mb-1">Update Profile Photo (Optional)</label>
-                    <input
-                        type="file"
-                        name="photo"
-                        accept="image/*"
-                        @change="previewFile($event, 'edit')"
-                        class="w-full text-xs text-gray-600 file:mr-3 file:py-2 file:px-3.5 file:rounded-xl file:border-0 file:text-xs file:font-semibold file:bg-forest/10 file:text-forest hover:file:bg-forest/20 cursor-pointer"
-                    >
+                    <label class="block text-xs font-bold text-charcoal mb-1">Update Profile Photo (Optional)</label>
+                    <input type="file" name="photo" accept="image/*" class="w-full text-xs text-gray-500 file:mr-3 file:py-2 file:px-3.5 file:rounded-xl file:border-0 file:text-xs file:font-semibold file:bg-problue/10 file:text-problue hover:file:bg-problue/20 cursor-pointer">
                 </div>
 
-                <div class="flex items-center justify-end gap-2.5 pt-3 border-t border-gray-100">
-                    <button
-                        type="button"
-                        @click="editModal.open = false"
-                        class="px-4 py-2 bg-softbg hover:bg-gray-200 text-charcoal text-xs sm:text-sm font-semibold rounded-xl transition cursor-pointer"
-                    >
+                <div class="flex items-center justify-end gap-2 pt-3 border-t border-gray-100">
+                    <button type="button" @click="editModalOpen = false" class="px-4 py-2 rounded-xl bg-softbg hover:bg-gray-200 text-charcoal text-xs sm:text-sm font-semibold cursor-pointer">
                         Cancel
                     </button>
-                    <button
-                        type="submit"
-                        class="px-5 py-2 bg-forest hover:bg-forest-dark text-white text-xs sm:text-sm font-bold rounded-xl shadow-sm transition cursor-pointer"
-                    >
+                    <button type="submit" class="px-5 py-2 rounded-xl bg-problue hover:bg-blue-700 text-white text-xs sm:text-sm font-bold shadow-sm cursor-pointer">
                         Save Changes
                     </button>
                 </div>
@@ -745,46 +668,27 @@
     <!-- MODAL 3: ARCHIVE EMPLOYEE CONFIRMATION                              -->
     <!-- =================================================================== -->
     <div
-        x-show="archiveModal.open"
+        x-show="archiveModalOpen"
         x-cloak
-        class="fixed inset-0 !mt-0 z-50 flex items-center justify-center bg-black/50 backdrop-blur-xs p-4"
-        @keydown.escape.window="archiveModal.open = false"
+        class="fixed inset-0 !mt-0 z-50 flex items-center justify-center bg-black/50 backdrop-blur-xs p-3 sm:p-4"
+        @keydown.escape.window="archiveModalOpen = false"
     >
-        <div
-            @click.outside="archiveModal.open = false"
-            class="bg-white rounded-2xl shadow-2xl border border-gray-200 w-full max-w-md p-5 sm:p-6 space-y-4"
-        >
-            <div class="flex items-start gap-3.5">
-                <div class="w-11 h-11 rounded-2xl bg-alertred/10 text-alertred flex items-center justify-center shrink-0">
-                    <svg class="w-6 h-6" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
-                        <path stroke-linecap="round" stroke-linejoin="round" d="M5 8h14M5 8a2 2 0 110-4h14a2 2 0 110 4M5 8v10a2 2 0 002 2h10a2 2 0 002-2V8m-9 4h4"/>
-                    </svg>
-                </div>
-                <div class="min-w-0 flex-1">
-                    <h3 class="text-base font-extrabold text-charcoal">Archive Employee?</h3>
-                    <p class="text-xs text-gray-500 mt-1">
-                        <strong class="text-charcoal" x-text="archiveModal.full_name"></strong>
-                        (<span class="font-mono" x-text="archiveModal.qr_code"></span>) will be deactivated and blocked from scanning in, while keeping their historical attendance records intact.
-                    </p>
-                </div>
-            </div>
+        <div @click.outside="archiveModalOpen = false" class="bg-white rounded-2xl shadow-xl border border-gray-200 w-full max-w-sm p-5 sm:p-6 space-y-4">
+            <h3 class="text-base font-bold text-charcoal">Archive Employee?</h3>
+            <p class="text-xs sm:text-sm text-gray-600 leading-relaxed">
+                Archiving <strong class="text-charcoal" x-text="archiveForm.full_name"></strong>
+                (<span class="font-mono text-xs" x-text="archiveForm.qr_code"></span>) will deactivate their QR/PIN and revoke portal login access while preserving historical attendance records.
+            </p>
 
-            <form method="POST" :action="archiveModal.archiveUrl" class="flex items-center justify-end gap-2.5 pt-2">
+            <form method="POST" :action="archiveForm.archiveUrl" class="flex items-center justify-end gap-2 pt-2">
                 @csrf
                 @method('DELETE')
 
-                <button
-                    type="button"
-                    @click="archiveModal.open = false"
-                    class="px-4 py-2 bg-softbg hover:bg-gray-200 text-charcoal text-xs sm:text-sm font-semibold rounded-xl transition cursor-pointer"
-                >
+                <button type="button" @click="archiveModalOpen = false" class="px-4 py-2 rounded-xl bg-softbg hover:bg-gray-200 text-charcoal text-xs sm:text-sm font-semibold cursor-pointer">
                     Cancel
                 </button>
-                <button
-                    type="submit"
-                    class="px-5 py-2 bg-alertred hover:bg-red-700 text-white text-xs sm:text-sm font-bold rounded-xl shadow-sm transition cursor-pointer"
-                >
-                    Yes, Archive Staff
+                <button type="submit" class="px-4 py-2 rounded-xl bg-alertred hover:bg-red-700 text-white text-xs sm:text-sm font-bold shadow-sm cursor-pointer">
+                    Archive Staff
                 </button>
             </form>
         </div>
@@ -793,69 +697,44 @@
 </div>
 
 <script>
-    function employeeManager() {
-        return {
-            addModal: {
-                open: false,
-                password: '',
-                showPassword: false,
-                previewUrl: null,
-            },
-            editModal: {
-                open: false,
-                updateUrl: '',
-                full_name: '',
-                position: '',
-                email: '',
-                contact_number: '',
-                date_hired: '',
-                photo_url: null,
-                initials: '',
-                previewUrl: null,
-            },
-            archiveModal: {
-                open: false,
-                archiveUrl: '',
-                full_name: '',
-                position: '',
-                qr_code: '',
-            },
+function employeeManager() {
+    return {
+        addModalOpen: false,
+        editModalOpen: false,
+        archiveModalOpen: false,
 
-            openAddModal() {
-                this.addModal = {
-                    open: true,
-                    password: '',
-                    showPassword: false,
-                    previewUrl: null,
-                };
-            },
+        editForm: {
+            updateUrl: '',
+            full_name: '',
+            position: '',
+            email: '',
+            contact_number: '',
+            date_hired: '',
+            photo_url: null,
+            initials: '',
+        },
 
-            openEditModal(data) {
-                this.editModal = {
-                    open: true,
-                    previewUrl: null,
-                    ...data,
-                };
-            },
+        archiveForm: {
+            archiveUrl: '',
+            full_name: '',
+            position: '',
+            qr_code: '',
+        },
 
-            openArchiveModal(data) {
-                this.archiveModal = {
-                    open: true,
-                    ...data,
-                };
-            },
+        openAddModal() {
+            this.addModalOpen = true;
+        },
 
-            previewFile(event, target) {
-                const file = event.target.files?.[0];
-                if (!file) return;
-                const url = URL.createObjectURL(file);
-                if (target === 'add') {
-                    this.addModal.previewUrl = url;
-                } else {
-                    this.editModal.previewUrl = url;
-                }
-            },
-        };
-    }
+        openEditModal(payload) {
+            this.editForm = { ...payload };
+            this.editModalOpen = true;
+        },
+
+        openArchiveModal(payload) {
+            this.archiveForm = { ...payload };
+            this.archiveModalOpen = true;
+        },
+    };
+}
 </script>
 @endsection
