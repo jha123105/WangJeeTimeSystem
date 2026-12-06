@@ -8,123 +8,180 @@
 
     <!-- Success / Error Flash Banners -->
     @if(session('success'))
-        <div class="p-4 rounded-xl bg-success text-white shadow-sm flex items-center justify-between">
+        <div class="p-4 rounded-xl bg-success text-white shadow-sm flex items-center justify-between gap-3">
             <div class="flex items-center gap-3">
                 <svg class="w-6 h-6 shrink-0" fill="none" stroke="currentColor" stroke-width="2.5" viewBox="0 0 24 24">
                     <path stroke-linecap="round" stroke-linejoin="round" d="M5 13l4 4L19 7"/>
                 </svg>
                 <span class="font-semibold text-sm sm:text-base">{{ session('success') }}</span>
             </div>
+            <button
+                type="button"
+                onclick="openScannerModal()"
+                class="px-3 py-1.5 rounded-lg bg-white/20 hover:bg-white/30 text-white text-xs font-bold shrink-0 cursor-pointer"
+            >
+                Scan Next
+            </button>
         </div>
     @endif
 
     @if(session('error'))
-        <div class="p-4 rounded-xl bg-alertred text-white shadow-sm flex items-center justify-between">
+        <div class="p-4 rounded-xl bg-alertred text-white shadow-sm flex items-center justify-between gap-3">
             <div class="flex items-center gap-3">
                 <svg class="w-6 h-6 shrink-0" fill="none" stroke="currentColor" stroke-width="2.5" viewBox="0 0 24 24">
                     <path stroke-linecap="round" stroke-linejoin="round" d="M12 9v2m0 4h.01M10.29 3.86l-7.4 12.82A2 2 0 004.62 19.5h14.76a2 2 0 001.73-2.82l-7.4-12.82a2 2 0 00-3.42 0z"/>
                 </svg>
                 <span class="font-semibold text-sm sm:text-base">{{ session('error') }}</span>
             </div>
+            <button
+                type="button"
+                onclick="openScannerModal()"
+                class="px-3 py-1.5 rounded-lg bg-white/20 hover:bg-white/30 text-white text-xs font-bold shrink-0 cursor-pointer"
+            >
+                Try Again
+            </button>
         </div>
     @endif
 
-    <!-- UNIFIED PANEL: QR SCANNER + MANUAL PIN ENTRY (Single Row on Desktop) -->
-    <div class="bg-white rounded-2xl shadow-sm border border-gray-200 p-4 sm:p-6 max-w-6xl mx-auto w-full">
-        <div class="grid grid-cols-1 lg:grid-cols-12 gap-6 lg:gap-8 items-center">
+    <!-- TOP ACTION BAR: TRIGGER BUTTON FOR QR & 6-DIGIT PIN MODAL -->
+    <div class="bg-white rounded-2xl shadow-sm border border-gray-200 p-4 sm:p-5 flex flex-col sm:flex-row sm:items-center sm:justify-between gap-4">
+        <div>
+            <h3 class="text-base sm:text-lg font-extrabold text-charcoal">Attendance Timekeeping Terminal</h3>
+            <p class="text-xs sm:text-sm text-gray-500 mt-0.5">
+                Launch the QR Camera &amp; 6-Digit PIN terminal popup to record employee Time In and Time Out.
+            </p>
+        </div>
 
-            <!-- LEFT: CAMERA QR SCANNER -->
-            <div class="lg:col-span-7">
-                <div class="flex flex-wrap items-center justify-between gap-2 mb-4">
-                    <div class="flex items-center gap-2.5">
-                        <span class="p-2 rounded-lg bg-problue/10 text-problue">
-                            <svg class="w-5 h-5" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
-                                <path stroke-linecap="round" stroke-linejoin="round" d="M3 9a2 2 0 012-2h.93a2 2 0 001.664-.89l.812-1.22A2 2 0 0110.07 4h3.86a2 2 0 011.664.89l.812 1.22A2 2 0 0018.07 7H19a2 2 0 012 2v9a2 2 0 01-2 2H5a2 2 0 01-2-2V9z"/>
-                                <path stroke-linecap="round" stroke-linejoin="round" d="M15 13a3 3 0 11-6 0 3 3 0 016 0z"/>
-                            </svg>
-                        </span>
-                        <div>
-                            <h3 class="text-base font-bold text-charcoal">Scan Employee QR ID</h3>
-                            <p class="text-xs text-gray-500">Align the QR code within the frame.</p>
-                        </div>
+        <button
+            type="button"
+            onclick="openScannerModal()"
+            class="w-full sm:w-auto inline-flex items-center justify-center gap-2.5 px-5 py-3 bg-forest hover:bg-forest-dark text-white text-sm font-bold rounded-xl shadow-sm transition cursor-pointer shrink-0"
+        >
+            <svg class="w-5 h-5" fill="none" stroke="currentColor" stroke-width="2.2" viewBox="0 0 24 24">
+                <path stroke-linecap="round" stroke-linejoin="round" d="M3 9a2 2 0 012-2h.93a2 2 0 001.664-.89l.812-1.22A2 2 0 0110.07 4h3.86a2 2 0 011.664.89l.812 1.22A2 2 0 0018.07 7H19a2 2 0 012 2v9a2 2 0 01-2 2H5a2 2 0 01-2-2V9z"/>
+                <path stroke-linecap="round" stroke-linejoin="round" d="M15 13a3 3 0 11-6 0 3 3 0 016 0z"/>
+            </svg>
+            <span>Scan QR / Enter 6-Digit PIN</span>
+        </button>
+    </div>
+
+    <!-- =================================================================== -->
+    <!-- POPUP MODAL: CAMERA QR SCANNER (TOP) + 6-DIGIT PIN ENTRY (BELOW)    -->
+    <!-- =================================================================== -->
+    <div
+        id="attendance-terminal-modal"
+        class="hidden fixed inset-0 !mt-0 z-50 flex items-center justify-center bg-black/60 backdrop-blur-xs p-3 sm:p-4 overflow-y-auto"
+        onclick="if (event.target === this) closeScannerModal()"
+    >
+        <div class="bg-white rounded-2xl shadow-2xl border border-gray-200 w-full max-w-lg my-auto overflow-hidden">
+
+            <!-- Modal Header -->
+            <div class="bg-forest text-white px-5 py-3.5 flex items-center justify-between gap-3">
+                <div class="flex items-center gap-2.5">
+                    <svg class="w-5 h-5 shrink-0" fill="none" stroke="currentColor" stroke-width="2.2" viewBox="0 0 24 24">
+                        <path stroke-linecap="round" stroke-linejoin="round" d="M12 4v1m6 11h2m-6 0h-2v4m0-11v3m0 0h.01M12 12h4.01M16 20h4M4 12h4m12 0h.01M5 8h2a1 1 0 001-1V5a1 1 0 00-1-1H5a1 1 0 00-1 1v2a1 1 0 001 1zm12 0h2a1 1 0 001-1V5a1 1 0 00-1-1h-2a1 1 0 00-1 1v2a1 1 0 001 1zM5 20h2a1 1 0 001-1v-2a1 1 0 00-1-1H5a1 1 0 00-1 1v2a1 1 0 001 1z"/>
+                    </svg>
+                    <div>
+                        <h3 class="text-sm sm:text-base font-extrabold leading-none">Timekeeping Terminal</h3>
+                        <p class="text-[11px] text-emerald-100 mt-0.5">Scan QR ID or enter 6-digit PIN below</p>
                     </div>
+                </div>
 
-                    <div class="flex items-center gap-2">
-                        <span id="live-clock" class="px-3 py-1.5 rounded-lg bg-softbg text-charcoal font-mono text-xs font-bold">
-                            --:--:--
-                        </span>
+                <div class="flex items-center gap-2">
+                    <span id="live-clock" class="px-2.5 py-1 rounded-lg bg-white/15 text-white font-mono text-xs font-bold">
+                        --:--:--
+                    </span>
+                    <button
+                        type="button"
+                        onclick="closeScannerModal()"
+                        aria-label="Close terminal"
+                        class="w-8 h-8 rounded-full bg-white/15 hover:bg-white/25 text-white font-bold flex items-center justify-center cursor-pointer"
+                    >
+                        ✕
+                    </button>
+                </div>
+            </div>
+
+            <!-- Modal Body: Stacked Vertically (Camera Top -> 6-Digit PIN Below) -->
+            <div class="p-4 sm:p-5 space-y-5 max-h-[85vh] overflow-y-auto">
+
+                <!-- 1. TOP SECTION: CAMERA QR SCANNER -->
+                <div>
+                    <div class="flex items-center justify-between gap-2 mb-2.5">
+                        <div>
+                            <h4 class="text-sm font-bold text-charcoal">1. Camera QR Scanner</h4>
+                            <p class="text-xs text-gray-500">Hold employee QR ID inside the camera frame.</p>
+                        </div>
                         <button
                             type="button"
                             id="restart-camera-btn"
                             onclick="startQrScanner()"
-                            class="px-3 py-1.5 bg-forest hover:bg-forest-dark text-white text-xs font-semibold rounded-lg transition cursor-pointer"
+                            class="px-3 py-1.5 bg-forest hover:bg-forest-dark text-white text-xs font-semibold rounded-lg transition cursor-pointer shrink-0"
                         >
                             Restart Camera
                         </button>
                     </div>
-                </div>
 
-                <!-- Camera Viewport -->
-                <div class="w-full">
-                    <div id="qr-reader" class="w-full rounded-xl overflow-hidden border-2 border-forest/30 bg-black min-h-[250px] sm:min-h-[280px]"></div>
-                    <p id="camera-status" class="text-center text-xs text-gray-500 mt-2">
-                        Initializing camera...
+                    <div id="qr-reader" class="w-full rounded-xl overflow-hidden border-2 border-forest/30 bg-black min-h-[220px]"></div>
+                    <p id="camera-status" class="text-center text-xs text-gray-500 mt-1.5">
+                        Camera standby.
                     </p>
+
+                    <form id="qr-submit-form" method="POST" action="{{ route('admin.attendance.log') }}" class="hidden">
+                        @csrf
+                        <input type="hidden" name="method" value="qr">
+                        <input type="hidden" name="code" id="qr-code-input">
+                    </form>
                 </div>
 
-                <!-- Hidden Form Auto-Submitted on Successful QR Scan -->
-                <form id="qr-submit-form" method="POST" action="{{ route('admin.attendance.log') }}" class="hidden">
-                    @csrf
-                    <input type="hidden" name="method" value="qr">
-                    <input type="hidden" name="code" id="qr-code-input">
-                </form>
-            </div>
-
-            <!-- RIGHT: MANUAL PIN ENTRY (BACKUP) -->
-            <div class="lg:col-span-5 pt-6 lg:pt-0 border-t lg:border-t-0 lg:border-l border-gray-200 lg:pl-8">
-                <div class="flex items-center justify-between gap-2 mb-4">
-                    <div>
-                        <h3 class="text-base font-bold text-charcoal">Manual PIN Entry</h3>
-                        <p class="text-xs text-gray-500">Use if QR ID is forgotten or unreadable.</p>
+                <!-- 2. BOTTOM SECTION: 6-DIGIT MANUAL PIN ENTRY -->
+                <div class="pt-4 border-t border-gray-200">
+                    <div class="flex items-center justify-between gap-2 mb-2.5">
+                        <div>
+                            <h4 class="text-sm font-bold text-charcoal">2. Manual 6-Digit PIN Entry</h4>
+                            <p class="text-xs text-gray-500">Backup option if QR ID is unavailable.</p>
+                        </div>
+                        <span class="px-2 py-0.5 rounded-md bg-warning/25 text-amber-800 text-[10px] font-bold uppercase tracking-wider">
+                            6-Digit PIN
+                        </span>
                     </div>
-                    <span class="px-2.5 py-1 rounded-md bg-warning/20 text-amber-800 text-[11px] font-bold uppercase tracking-wider shrink-0">
-                        Backup
-                    </span>
-                </div>
 
-                <form method="POST" action="{{ route('admin.attendance.log') }}" class="space-y-4">
-                    @csrf
-                    <input type="hidden" name="method" value="pin">
+                    <form method="POST" action="{{ route('admin.attendance.log') }}" class="space-y-3">
+                        @csrf
+                        <input type="hidden" name="method" value="pin">
 
-                    <div>
-                        <label class="block text-xs font-semibold text-charcoal mb-1.5">
-                            Employee 4-Digit PIN
-                        </label>
-                        <input
-                            type="text"
-                            name="code"
-                            maxlength="4"
-                            required
-                            autocomplete="off"
-                            placeholder="Enter PIN"
-                            class="w-full px-4 py-3 text-center tracking-[0.4em] font-mono text-2xl border border-gray-300 rounded-xl text-charcoal focus:outline-none focus:ring-2 focus:ring-problue/40 focus:border-problue"
+                        <div>
+                            <label for="terminal-pin-input" class="sr-only">Employee 6-Digit PIN</label>
+                            <input
+                                id="terminal-pin-input"
+                                type="text"
+                                name="code"
+                                inputmode="numeric"
+                                maxlength="6"
+                                pattern="\d{6}"
+                                required
+                                autocomplete="off"
+                                placeholder="••••••"
+                                oninput="this.value = this.value.replace(/\D/g, '').slice(0, 6)"
+                                class="w-full px-4 py-2.5 text-center tracking-[0.35em] font-mono text-2xl font-bold bg-softbg border border-gray-300 rounded-xl text-charcoal focus:bg-white focus:outline-none focus:ring-2 focus:ring-problue/40 focus:border-problue"
+                            >
+                        </div>
+
+                        <button
+                            type="submit"
+                            class="w-full py-2.5 bg-problue hover:bg-blue-700 text-white text-sm font-bold rounded-xl shadow-sm transition cursor-pointer"
                         >
+                            Submit 6-Digit PIN
+                        </button>
+                    </form>
+
+                    <div class="mt-3 pt-2.5 border-t border-gray-100 text-[11px] text-gray-500 flex flex-wrap justify-between gap-1">
+                        <span><strong class="text-charcoal">1st entry:</strong> Time In</span>
+                        <span><strong class="text-charcoal">2nd entry:</strong> Time Out &amp; Hours</span>
                     </div>
-
-                    <button
-                        type="submit"
-                        class="w-full py-2.5 bg-problue hover:bg-blue-700 text-white text-sm font-semibold rounded-xl shadow-sm transition cursor-pointer"
-                    >
-                        Submit PIN
-                    </button>
-                </form>
-
-                <div class="mt-5 pt-4 border-t border-gray-100 text-xs text-gray-500 space-y-1.5">
-                    <p><strong class="text-charcoal">1st scan / PIN:</strong> Records Time In (enforces grace period if scheduled).</p>
-                    <p><strong class="text-charcoal">2nd scan / PIN:</strong> Records Time Out &amp; computes total hours.</p>
                 </div>
-            </div>
 
+            </div>
         </div>
     </div>
 
@@ -205,7 +262,7 @@
             </form>
         </div>
 
-        <!-- MOBILE VIEW: ATTENDANCE LOG CARDS (No Horizontal Scroll) -->
+        <!-- MOBILE VIEW: ATTENDANCE LOG CARDS -->
         <div class="md:hidden divide-y divide-gray-200">
             @forelse($attendances as $log)
                 @php
@@ -334,7 +391,7 @@
         </div>
 
         @if($attendances->hasPages())
-            <div class="px-4 sm:px-5 py-3 border-t border-gray-100">
+            <div class="px-4 sm:px-5 py-3.5 border-t border-gray-200 bg-gray-50">
                 {{ $attendances->links() }}
             </div>
         @endif
@@ -342,72 +399,102 @@
 
 </div>
 
-<style>
-    #qr-reader video {
-        width: 100% !important;
-        height: 100% !important;
-        object-fit: cover !important;
-        border-radius: 0.75rem;
-    }
-</style>
-
-<!-- HTML5 QR Code Scanner Library -->
-<script src="https://unpkg.com/html5-qrcode" type="text/javascript"></script>
+<script src="https://unpkg.com/html5-qrcode@2.3.8/html5-qrcode.min.js"></script>
 <script>
-    function updateClock() {
-        document.getElementById('live-clock').textContent = new Date().toLocaleTimeString([], {
-            hour: '2-digit', minute: '2-digit', second: '2-digit'
+    let html5QrCode   = null;
+    let isScanning    = false;
+    let isSubmitting  = false;
+
+    function updateLiveClock() {
+        const el = document.getElementById('live-clock');
+        if (!el) return;
+        const now = new Date();
+        el.textContent = now.toLocaleTimeString('en-US', {
+            hour: '2-digit',
+            minute: '2-digit',
+            second: '2-digit',
+            hour12: true
         });
     }
-    updateClock();
-    setInterval(updateClock, 1000);
+    setInterval(updateLiveClock, 1000);
+    updateLiveClock();
 
-    let html5QrCode = null;
-    let isSubmitting = false;
+    function openScannerModal() {
+        const modal = document.getElementById('attendance-terminal-modal');
+        modal.classList.remove('hidden');
+        isSubmitting = false;
+        startQrScanner();
+    }
+
+    async function closeScannerModal() {
+        const modal = document.getElementById('attendance-terminal-modal');
+        modal.classList.add('hidden');
+        await stopQrScanner();
+    }
+
+    async function stopQrScanner() {
+        if (html5QrCode && isScanning) {
+            try {
+                await html5QrCode.stop();
+            } catch (e) {
+                // Ignore stop race conditions
+            }
+        }
+        isScanning = false;
+    }
 
     async function startQrScanner() {
         const statusEl = document.getElementById('camera-status');
-        statusEl.textContent = 'Starting camera...';
-        statusEl.classList.remove('text-alertred');
+        if (typeof Html5Qrcode === 'undefined') {
+            if (statusEl) statusEl.textContent = 'QR scanner library failed to load. Use the 6-digit PIN below.';
+            return;
+        }
+
+        await stopQrScanner();
+
+        if (!html5QrCode) {
+            html5QrCode = new Html5Qrcode('qr-reader');
+        }
+
+        if (statusEl) statusEl.textContent = 'Starting camera...';
+
+        const config = { fps: 10, qrbox: { width: 220, height: 220 } };
+        const onScanSuccess = async (decodedText) => {
+            if (isSubmitting) return;
+            isSubmitting = true;
+            if (statusEl) statusEl.textContent = 'QR detected! Recording attendance...';
+            await stopQrScanner();
+            document.getElementById('qr-code-input').value = decodedText.trim();
+            document.getElementById('qr-submit-form').submit();
+        };
 
         try {
-            if (html5QrCode && html5QrCode.isScanning) {
-                await html5QrCode.stop();
-            }
-
-            html5QrCode = new Html5Qrcode("qr-reader");
-
-            const config = {
-                fps: 10,
-                qrbox: { width: 220, height: 220 },
-                aspectRatio: 1.333
-            };
-
-            await html5QrCode.start(
-                { facingMode: "environment" },
-                config,
-                async (decodedText) => {
-                    if (isSubmitting) return;
-                    isSubmitting = true;
-                    statusEl.textContent = 'QR Detected! Recording attendance...';
-
-                    try {
-                        await html5QrCode.stop();
-                    } catch (e) {}
-
-                    document.getElementById('qr-code-input').value = decodedText;
-                    document.getElementById('qr-submit-form').submit();
-                },
-                () => {}
-            );
-
-            statusEl.textContent = 'Camera active — hold employee QR ID in front of the lens.';
+            await html5QrCode.start({ facingMode: 'environment' }, config, onScanSuccess, () => {});
+            isScanning = true;
+            if (statusEl) statusEl.textContent = 'Camera active — ready to scan QR ID.';
         } catch (err) {
-            statusEl.textContent = 'Unable to access camera. Allow browser camera permission or use Manual PIN Entry.';
-            statusEl.classList.add('text-alertred');
+            try {
+                const cameras = await Html5Qrcode.getCameras();
+                if (cameras && cameras.length > 0) {
+                    await html5QrCode.start(cameras[0].id, config, onScanSuccess, () => {});
+                    isScanning = true;
+                    if (statusEl) statusEl.textContent = 'Camera active — ready to scan QR ID.';
+                } else if (statusEl) {
+                    statusEl.textContent = 'No camera detected. Please use the 6-digit PIN below.';
+                }
+            } catch (fallbackErr) {
+                if (statusEl) statusEl.textContent = 'Camera permission denied or unavailable. Use the 6-digit PIN below.';
+            }
         }
     }
 
-    document.addEventListener('DOMContentLoaded', startQrScanner);
+    document.addEventListener('keydown', function (e) {
+        if (e.key === 'Escape') {
+            const modal = document.getElementById('attendance-terminal-modal');
+            if (modal && !modal.classList.contains('hidden')) {
+                closeScannerModal();
+            }
+        }
+    });
 </script>
 @endsection

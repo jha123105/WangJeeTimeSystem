@@ -100,16 +100,20 @@ class AttendanceController extends Controller
         $method = strtolower(trim((string) $request->input('method', '')));
 
         if ($rawCode === '') {
-            return $this->respond($request, false, 'Please scan a QR code or enter a 4-digit PIN.');
+            return $this->respond($request, false, 'Please scan a QR code or enter a 6-digit PIN.');
         }
 
         if ($method === '') {
-            $method = (ctype_digit($rawCode) && strlen($rawCode) === 4) ? 'pin' : 'qr';
+            $method = (ctype_digit($rawCode) && strlen($rawCode) === 6) ? 'pin' : 'qr';
+        }
+
+        if ($method === 'pin' && (!ctype_digit($rawCode) || strlen($rawCode) !== 6)) {
+            return $this->respond($request, false, 'Please enter a valid 6-digit PIN.');
         }
 
         $normalizedQr = strtoupper($rawCode);
 
-        // 1. Lookup Active Employee based on QR or 4-Digit PIN (preserving leading zeros)
+        // 1. Lookup Active Employee based on QR or 6-Digit PIN (preserving leading zeros)
         if ($method === 'pin') {
             $employee = Employee::whereRaw('TRIM(pin_code) = ?', [$rawCode])->first();
         } else {
@@ -118,7 +122,7 @@ class AttendanceController extends Controller
                 ->first();
         }
 
-        // 2. Check Archived Employees or Invalid Code (TC-ATT-07)
+        // 2. Check Archived Employees or Invalid Code
         if (!$employee) {
             $archivedEmployee = Employee::onlyTrashed()
                 ->where(function ($q) use ($method, $normalizedQr, $rawCode) {
@@ -139,7 +143,7 @@ class AttendanceController extends Controller
                 );
             }
 
-            $label = $method === 'pin' ? "PIN ({$rawCode})" : "QR code ({$rawCode})";
+            $label = $method === 'pin' ? "6-digit PIN ({$rawCode})" : "QR code ({$rawCode})";
             return $this->respond($request, false, "Invalid {$label}. Employee not found.");
         }
 
@@ -168,7 +172,7 @@ class AttendanceController extends Controller
             && is_null($todayLog->time_out)
             && (is_null($todayLog->time_in) || (float) ($todayLog->total_hours ?? 0) === 0.0);
 
-        // 4. Duplicate Scan Cooldown Check (TC-ATT-03)
+        // 4. Duplicate Scan Cooldown Check
         if ($todayLog && !$isAutoAbsentPlaceholder) {
             $lastAction = !is_null($todayLog->time_out)
                 ? (AttendanceRuleEngine::parseTimestamp($todayLog, 'time_out', $today) ?? $todayLog->updated_at)
