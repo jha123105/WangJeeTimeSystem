@@ -17,7 +17,10 @@ Route::get('/', fn () => redirect()->route('login'));
 Route::get('/login', [AuthController::class, 'showLogin'])->name('login');
 Route::post('/login', [AuthController::class, 'login'])->name('login.post');
 Route::post('/logout', [AuthController::class, 'logout'])->name('logout')->middleware('auth');
-Route::get('/forgot-password', [AuthController::class, 'showForgotPassword'])->name('password.request');
+
+// SMS Forgot Password Routes (Employee & Admin)
+Route::post('/forgot-password/sms/send', [AuthController::class, 'sendSmsOtp'])->name('password.sms.send');
+Route::post('/forgot-password/sms/reset', [AuthController::class, 'resetPasswordWithSms'])->name('password.sms.reset');
 
 // Admin Routes (RBAC Protected — Role 1: Admin / Owner / Manager)
 Route::middleware(['auth', 'role:admin'])->prefix('admin')->name('admin.')->group(function () {
@@ -25,7 +28,7 @@ Route::middleware(['auth', 'role:admin'])->prefix('admin')->name('admin.')->grou
     // Module 1: Dashboard
     Route::get('/dashboard', [DashboardController::class, 'index'])->name('dashboard');
 
-    // Module 2: Employee Management (Password reset handled inside Edit Employee)
+    // Module 2: Employee Management
     Route::get('/employees', [EmployeeController::class, 'index'])->name('employees.index');
     Route::post('/employees', [EmployeeController::class, 'store'])->name('employees.store');
     Route::put('/employees/{employee}', [EmployeeController::class, 'update'])->name('employees.update');
@@ -70,6 +73,7 @@ Route::middleware(['auth', 'role:admin'])->prefix('admin')->name('admin.')->grou
     Route::post('/settings/backup/restore-saved/{filename}', [SettingController::class, 'restoreSavedBackup'])->name('settings.backup.restore-saved');
     Route::delete('/settings/backup/{filename}', [SettingController::class, 'deleteBackup'])->name('settings.backup.delete');
 });
+
 // Employee Portal Routes (RBAC Protected — Role 2: Employee)
 Route::middleware(['auth', 'role:employee'])->prefix('employee')->name('employee.')->group(function () {
     Route::get('/dashboard', [EmployeePortalController::class, 'index'])->name('dashboard');
