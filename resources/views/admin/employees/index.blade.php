@@ -33,29 +33,29 @@
     };
 @endphp
 
-<div x-data="employeeManager()" class="space-y-6">
+<div x-data="employeeManager()" class="space-y-4 sm:space-y-5">
 
     <!-- Flash Banners -->
     @if(session('success'))
-        <div class="p-4 rounded-xl bg-success text-white shadow-sm flex items-center gap-3">
-            <svg class="w-6 h-6 shrink-0" fill="none" stroke="currentColor" stroke-width="2.5" viewBox="0 0 24 24">
+        <div class="p-3.5 sm:p-4 rounded-2xl bg-success text-white shadow-sm flex items-center gap-3">
+            <svg class="w-5 h-5 shrink-0" fill="none" stroke="currentColor" stroke-width="2.5" viewBox="0 0 24 24">
                 <path stroke-linecap="round" stroke-linejoin="round" d="M5 13l4 4L19 7"/>
             </svg>
-            <span class="font-semibold text-sm sm:text-base">{{ session('success') }}</span>
+            <span class="font-semibold text-xs sm:text-sm">{{ session('success') }}</span>
         </div>
     @endif
 
     @if(session('error'))
-        <div class="p-4 rounded-xl bg-alertred text-white shadow-sm flex items-center gap-3">
-            <svg class="w-6 h-6 shrink-0" fill="none" stroke="currentColor" stroke-width="2.5" viewBox="0 0 24 24">
+        <div class="p-3.5 sm:p-4 rounded-2xl bg-alertred text-white shadow-sm flex items-center gap-3">
+            <svg class="w-5 h-5 shrink-0" fill="none" stroke="currentColor" stroke-width="2.5" viewBox="0 0 24 24">
                 <path stroke-linecap="round" stroke-linejoin="round" d="M12 9v2m0 4h.01M10.29 3.86l-7.4 12.82A2 2 0 004.62 19.5h14.76a2 2 0 001.73-2.82l-7.4-12.82a2 2 0 00-3.42 0z"/>
             </svg>
-            <span class="font-semibold text-sm sm:text-base">{{ session('error') }}</span>
+            <span class="font-semibold text-xs sm:text-sm">{{ session('error') }}</span>
         </div>
     @endif
 
     @if($errors->any())
-        <div class="p-4 rounded-xl bg-alertred text-white shadow-sm">
+        <div class="p-3.5 sm:p-4 rounded-2xl bg-alertred text-white shadow-sm">
             <ul class="list-disc list-inside text-xs sm:text-sm space-y-0.5">
                 @foreach($errors->all() as $error)
                     <li>{{ $error }}</li>
@@ -64,15 +64,17 @@
         </div>
     @endif
 
-    <!-- TOP ACTION & SEARCH BAR -->
-    <div class="bg-white rounded-2xl shadow-sm border border-gray-200 p-4 sm:p-5 flex flex-col lg:flex-row lg:items-center lg:justify-between gap-4">
+    <!-- =================================================================== -->
+    <!-- UNIFIED TOP ACTION & SEARCH BAR                                     -->
+    <!-- =================================================================== -->
+    <div class="bg-white rounded-2xl shadow-sm border border-gray-200 p-3.5 sm:p-5 flex flex-col lg:flex-row lg:items-center lg:justify-between gap-3">
 
         <!-- Active vs. Archived Tabs -->
-        <div class="flex items-center gap-2">
+        <div class="grid grid-cols-2 sm:flex items-center gap-2">
             <a
                 href="{{ route('admin.employees.index', ['view' => 'active', 'search' => $search]) }}"
-                class="px-4 py-2 rounded-xl text-xs sm:text-sm font-semibold transition inline-flex items-center gap-1.5
-                    {{ $view === 'active' ? 'bg-forest text-white shadow-xs' : 'bg-softbg text-charcoal hover:bg-gray-200' }}"
+                class="justify-center px-3.5 py-2 rounded-xl text-xs sm:text-sm font-semibold transition inline-flex items-center gap-1.5
+                    {{ $view === 'active' ? 'bg-forest text-white shadow-2xs' : 'bg-softbg text-charcoal hover:bg-gray-200' }}"
             >
                 <span>Active Staff</span>
                 <span class="px-2 py-0.5 rounded-full text-[11px] font-bold {{ $view === 'active' ? 'bg-white/20 text-white' : 'bg-white text-gray-600' }}">
@@ -82,8 +84,8 @@
 
             <a
                 href="{{ route('admin.employees.index', ['view' => 'archived', 'search' => $search]) }}"
-                class="px-4 py-2 rounded-xl text-xs sm:text-sm font-semibold transition inline-flex items-center gap-1.5
-                    {{ $view === 'archived' ? 'bg-charcoal text-white shadow-xs' : 'bg-softbg text-charcoal hover:bg-gray-200' }}"
+                class="justify-center px-3.5 py-2 rounded-xl text-xs sm:text-sm font-semibold transition inline-flex items-center gap-1.5
+                    {{ $view === 'archived' ? 'bg-charcoal text-white shadow-2xs' : 'bg-softbg text-charcoal hover:bg-gray-200' }}"
             >
                 <span>Archived</span>
                 <span class="px-2 py-0.5 rounded-full text-[11px] font-bold {{ $view === 'archived' ? 'bg-white/20 text-white' : 'bg-white text-gray-600' }}">
@@ -92,41 +94,44 @@
             </a>
         </div>
 
-        <!-- Search + Add Employee Button -->
+        <!-- Inline Search + Add Employee Button -->
         <div class="flex flex-col sm:flex-row items-stretch sm:items-center gap-2.5">
-            <form method="GET" action="{{ route('admin.employees.index') }}" class="flex items-center gap-2">
+            <form method="GET" action="{{ route('admin.employees.index') }}" class="relative flex-1 sm:w-64">
                 <input type="hidden" name="view" value="{{ $view }}">
-                <div class="relative flex-1 sm:w-64">
-                    <input
-                        type="text"
-                        name="search"
-                        value="{{ $search }}"
-                        placeholder="Search name, email, QR, PIN..."
-                        class="w-full px-3.5 py-2 pr-8 bg-softbg border border-gray-300 rounded-xl text-xs sm:text-sm text-charcoal focus:outline-none focus:border-problue"
-                    >
+                <input
+                    type="text"
+                    name="search"
+                    value="{{ $search }}"
+                    placeholder="Search name, email, QR, PIN..."
+                    class="w-full pl-3.5 pr-14 py-2 bg-softbg border border-gray-300 rounded-xl text-xs sm:text-sm text-charcoal focus:bg-white focus:outline-none focus:border-problue transition"
+                >
+                <div class="absolute inset-y-0 right-2.5 flex items-center gap-1.5">
                     @if($search !== '')
                         <a
                             href="{{ route('admin.employees.index', ['view' => $view]) }}"
                             title="Clear search"
-                            class="absolute right-2.5 top-1/2 -translate-y-1/2 text-gray-400 hover:text-charcoal text-xs font-bold"
+                            class="text-gray-400 hover:text-alertred text-xs font-bold px-1"
                         >
                             ✕
                         </a>
                     @endif
+                    <button
+                        type="submit"
+                        aria-label="Search"
+                        class="text-gray-400 hover:text-charcoal cursor-pointer"
+                    >
+                        <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+                            <path stroke-linecap="round" stroke-linejoin="round" d="M21 21l-4.35-4.35M17 11a6 6 0 11-12 0 6 6 0 0112 0z"/>
+                        </svg>
+                    </button>
                 </div>
-                <button
-                    type="submit"
-                    class="px-3.5 py-2 bg-softbg hover:bg-gray-200 border border-gray-300 text-charcoal text-xs sm:text-sm font-semibold rounded-xl transition cursor-pointer shrink-0"
-                >
-                    Search
-                </button>
             </form>
 
             @if($view === 'active')
                 <button
                     type="button"
                     @click="openAddModal()"
-                    class="justify-center px-4 py-2 bg-forest hover:bg-forest-dark text-white text-xs sm:text-sm font-semibold rounded-xl shadow-sm transition cursor-pointer inline-flex items-center gap-1.5 shrink-0"
+                    class="justify-center px-4 py-2.5 sm:py-2 bg-forest hover:bg-forest-dark text-white text-xs sm:text-sm font-bold rounded-xl shadow-xs transition cursor-pointer inline-flex items-center gap-1.5 shrink-0"
                 >
                     <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2.5" viewBox="0 0 24 24">
                         <path stroke-linecap="round" stroke-linejoin="round" d="M12 4v16m8-8H4"/>
@@ -137,17 +142,19 @@
         </div>
     </div>
 
-    <!-- EMPLOYEE LIST CONTAINER -->
+    <!-- =================================================================== -->
+    <!-- EMPLOYEE LIST CONTAINER                                             -->
+    <!-- =================================================================== -->
     <div class="bg-white rounded-2xl shadow-sm border border-gray-200 overflow-visible">
 
-        <!-- MOBILE VIEW: STACKED EMPLOYEE CARDS WITH HIDDEN QR & PIN EYE TOGGLES -->
-        <div class="md:hidden divide-y divide-gray-200">
+        <!-- MOBILE & TABLET VIEW: STACKED EMPLOYEE CARDS -->
+        <div class="lg:hidden divide-y divide-gray-200">
             @forelse($employees as $emp)
                 @php [$photoUrl, $initials] = $resolveAvatar($emp); @endphp
-                <div x-data="{ showQr: false, showPin: false }" class="p-4 flex items-start justify-between gap-3">
+                <div x-data="{ showQr: false, showPin: false }" class="p-3.5 sm:p-4 flex items-start justify-between gap-3">
                     <div class="flex items-start gap-3 min-w-0 flex-1">
                         <!-- Avatar / Initials -->
-                        <div class="relative w-11 h-11 rounded-full bg-forest/15 text-forest font-extrabold text-sm flex items-center justify-center shrink-0 overflow-hidden border border-forest/20 mt-0.5">
+                        <div class="relative w-10 h-10 sm:w-11 sm:h-11 rounded-full bg-forest/15 text-forest font-extrabold text-xs sm:text-sm flex items-center justify-center shrink-0 overflow-hidden border border-forest/20 mt-0.5">
                             <span>{{ $initials }}</span>
                             @if($photoUrl)
                                 <img
@@ -160,18 +167,23 @@
                         </div>
 
                         <div class="min-w-0 flex-1 space-y-1.5">
-                            <div>
+                            <div class="min-w-0">
                                 <p class="font-bold text-sm text-charcoal truncate">{{ $emp->full_name }}</p>
-                                <p class="text-xs text-gray-500 truncate">{{ $emp->position }}</p>
+                                <p class="text-xs text-gray-500 truncate">
+                                    {{ $emp->position }}
+                                    @if($emp->contact_number)
+                                        <span class="text-gray-300 mx-1">&bull;</span>
+                                        <span class="text-gray-400">{{ $emp->contact_number }}</span>
+                                    @endif
+                                </p>
                                 <p class="text-[11px] text-problue font-medium truncate">
                                     {{ $emp->user?->email ?? ($emp->email ?? 'No login email') }}
                                 </p>
                             </div>
 
-                            <!-- QR & 6-Digit PIN Pills with Show/Hide Eye Buttons (Default Hidden) -->
-                            <div class="flex flex-wrap items-center gap-2 pt-0.5">
-                                <!-- QR Toggle Pill -->
-                                <span class="inline-flex items-center gap-1.5 font-mono text-[11px] font-bold px-2 py-0.5 rounded bg-softbg border border-gray-200 text-charcoal">
+                            <!-- QR & 6-Digit PIN Pills with Show/Hide Eye Buttons -->
+                            <div class="flex flex-wrap items-center gap-1.5 pt-0.5">
+                                <span class="inline-flex items-center gap-1.5 font-mono text-[11px] font-bold px-2 py-0.5 rounded-md bg-softbg border border-gray-200 text-charcoal">
                                     <span x-text="showQr ? {{ \Illuminate\Support\Js::from($emp->qr_code) }} : '••••••••'">••••••••</span>
                                     <button
                                         type="button"
@@ -189,8 +201,7 @@
                                     </button>
                                 </span>
 
-                                <!-- 6-Digit PIN Toggle Pill -->
-                                <span class="inline-flex items-center gap-1.5 font-mono text-[11px] font-bold px-2 py-0.5 rounded bg-success/10 text-forest">
+                                <span class="inline-flex items-center gap-1.5 font-mono text-[11px] font-bold px-2 py-0.5 rounded-md bg-success/10 border border-forest/15 text-forest">
                                     <span>PIN: <span x-text="showPin ? {{ \Illuminate\Support\Js::from($emp->pin_code) }} : '••••••'">••••••</span></span>
                                     <button
                                         type="button"
@@ -207,10 +218,6 @@
                                         </svg>
                                     </button>
                                 </span>
-
-                                @if($emp->contact_number)
-                                    <span class="text-[11px] text-gray-400">{{ $emp->contact_number }}</span>
-                                @endif
                             </div>
                         </div>
                     </div>
@@ -309,20 +316,19 @@
                     </div>
                 </div>
             @empty
-                <div class="px-5 py-10 text-center text-sm text-gray-500">
+                <div class="px-5 py-12 text-center text-sm text-gray-500">
                     No {{ $view }} employees found{{ $search !== '' ? ' matching "' . $search . '"' : '' }}.
                 </div>
             @endforelse
         </div>
 
-        <!-- DESKTOP VIEW: EMPLOYEES TABLE WITH HIDDEN QR & 6-DIGIT PIN EYE TOGGLES -->
-        <div class="hidden md:block overflow-visible">
+        <!-- DESKTOP VIEW: STREAMLINED 6-COLUMN EMPLOYEES TABLE -->
+        <div class="hidden lg:block overflow-visible">
             <table class="w-full text-left border-collapse">
                 <thead>
-                    <tr class="bg-gray-50 border-b border-gray-200 text-xs uppercase tracking-wider text-charcoal font-bold">
+                    <tr class="bg-gray-50 border-b border-gray-200 text-xs uppercase tracking-wider text-gray-500 font-bold">
                         <th class="px-5 py-3.5">Employee</th>
-                        <th class="px-5 py-3.5">Position</th>
-                        <th class="px-5 py-3.5">Portal Login Email</th>
+                        <th class="px-5 py-3.5">Role &amp; Login</th>
                         <th class="px-5 py-3.5">QR Code</th>
                         <th class="px-5 py-3.5">6-Digit PIN</th>
                         <th class="px-5 py-3.5">Date Hired</th>
@@ -333,9 +339,9 @@
                     @forelse($employees as $emp)
                         @php [$photoUrl, $initials] = $resolveAvatar($emp); @endphp
                         <tr x-data="{ showQr: false, showPin: false }" class="hover:bg-softbg/60 transition">
+                            <!-- Employee Avatar, Name & Contact -->
                             <td class="px-5 py-3.5 whitespace-nowrap">
                                 <div class="flex items-center gap-3">
-                                    <!-- Profile Photo or Initials Avatar -->
                                     <div class="relative w-10 h-10 rounded-full bg-forest/15 text-forest font-extrabold text-xs flex items-center justify-center shrink-0 overflow-hidden border border-forest/20">
                                         <span>{{ $initials }}</span>
                                         @if($photoUrl)
@@ -356,14 +362,18 @@
                                     </div>
                                 </div>
                             </td>
-                            <td class="px-5 py-3.5 text-gray-600">{{ $emp->position }}</td>
-                            <td class="px-5 py-3.5 text-xs text-problue font-medium">
-                                {{ $emp->user?->email ?? ($emp->email ?? '—') }}
+
+                            <!-- Position & Portal Login Email -->
+                            <td class="px-5 py-3.5">
+                                <p class="font-medium text-charcoal">{{ $emp->position }}</p>
+                                <p class="text-xs text-problue font-medium">
+                                    {{ $emp->user?->email ?? ($emp->email ?? '—') }}
+                                </p>
                             </td>
 
                             <!-- QR Code Cell (Hidden by Default + Eye Toggle) -->
                             <td class="px-5 py-3.5 font-mono text-xs font-semibold whitespace-nowrap">
-                                <div class="inline-flex items-center gap-2 px-2.5 py-1 rounded-md bg-softbg border border-gray-200">
+                                <div class="inline-flex items-center gap-2 px-2.5 py-1 rounded-lg bg-softbg border border-gray-200">
                                     <span x-text="showQr ? {{ \Illuminate\Support\Js::from($emp->qr_code) }} : '••••••••'">••••••••</span>
                                     <button
                                         type="button"
@@ -385,7 +395,7 @@
 
                             <!-- 6-Digit PIN Cell (Hidden by Default + Eye Toggle) -->
                             <td class="px-5 py-3.5 font-mono text-xs font-bold text-forest whitespace-nowrap">
-                                <div class="inline-flex items-center gap-2 px-2.5 py-1 rounded-md bg-success/10 border border-forest/15">
+                                <div class="inline-flex items-center gap-2 px-2.5 py-1 rounded-lg bg-success/10 border border-forest/15">
                                     <span x-text="showPin ? {{ \Illuminate\Support\Js::from($emp->pin_code) }} : '••••••'">••••••</span>
                                     <button
                                         type="button"
@@ -405,11 +415,13 @@
                                 </div>
                             </td>
 
+                            <!-- Date Hired -->
                             <td class="px-5 py-3.5 text-xs text-gray-500 whitespace-nowrap">
                                 {{ $emp->date_hired ? \Carbon\Carbon::parse($emp->date_hired)->format('M d, Y') : '—' }}
                             </td>
+
+                            <!-- Horizontal 3-Dots Action Dropdown -->
                             <td class="px-5 py-3.5 whitespace-nowrap text-right">
-                                <!-- Horizontal 3-Dots Action Dropdown -->
                                 <div x-data="{ open: false }" @keydown.escape.window="open = false" class="relative inline-block text-left">
                                     <button
                                         type="button"
@@ -505,7 +517,7 @@
                         </tr>
                     @empty
                         <tr>
-                            <td colspan="7" class="px-5 py-10 text-center text-gray-500">
+                            <td colspan="6" class="px-5 py-12 text-center text-gray-500">
                                 No {{ $view }} employees found{{ $search !== '' ? ' matching "' . $search . '"' : '' }}.
                             </td>
                         </tr>
@@ -515,7 +527,7 @@
         </div>
 
         @if($employees->hasPages())
-            <div class="px-4 sm:px-5 py-3.5 border-t border-gray-200 bg-gray-50">
+            <div class="px-4 sm:px-5 py-3.5 border-t border-gray-200 bg-gray-50 rounded-b-2xl">
                 {{ $employees->links() }}
             </div>
         @endif
@@ -593,7 +605,7 @@
     </div>
 
     <!-- =================================================================== -->
-    <!-- MODAL 2: EDIT EMPLOYEE PROFILE (NO RESET PASSWORD SECTION)          -->
+    <!-- MODAL 2: EDIT EMPLOYEE PROFILE                                      -->
     <!-- =================================================================== -->
     <div
         x-show="editModalOpen"
@@ -695,6 +707,10 @@
     </div>
 
 </div>
+
+<style>
+    [x-cloak] { display: none !important; }
+</style>
 
 <script>
 function employeeManager() {

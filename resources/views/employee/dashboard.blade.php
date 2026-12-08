@@ -14,8 +14,12 @@
     $absentCount       = $absentCount ?? 0;
     $recentAttendances = $recentAttendances ?? collect();
     $schedules         = $schedules ?? collect();
-    $daysOfWeek        = ['Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday', 'Sunday'];
     $scheduleMap       = $schedules->keyBy(fn ($s) => strtolower($s->day_of_week));
+
+    $daysOfWeek = ['Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday'];
+    if ($scheduleMap->has('sunday')) {
+        $daysOfWeek[] = 'Sunday';
+    }
 
     $empName   = $employee->full_name ?? auth()->user()->name;
     $nameParts = preg_split('/\s+/', trim((string) $empName)) ?: [];
@@ -23,42 +27,56 @@
         mb_substr($nameParts[0] ?? 'E', 0, 1) .
         (count($nameParts) > 1 ? mb_substr(end($nameParts), 0, 1) : '')
     );
+
+    $rawPhoto = $employee->photo ?? $employee->photo_path ?? $employee->profile_photo ?? $employee->avatar ?? null;
+    $photoUrl = null;
+    if ($rawPhoto) {
+        if (\Illuminate\Support\Str::startsWith($rawPhoto, ['http://', 'https://', '/'])) {
+            $photoUrl = $rawPhoto;
+        } elseif (file_exists(public_path($rawPhoto))) {
+            $photoUrl = asset($rawPhoto);
+        } else {
+            $photoUrl = asset('storage/' . ltrim($rawPhoto, '/'));
+        }
+    }
 @endphp
 
-<div x-data="{ showPin: false, qrZoomOpen: false }" class="space-y-6">
+<div x-data="{ qrZoomOpen: false }" class="space-y-4 sm:space-y-5">
 
     <!-- Flash Banners -->
     @if(session('success'))
-        <div class="p-4 rounded-xl bg-success text-white shadow-sm flex items-center gap-3">
-            <svg class="w-6 h-6 shrink-0" fill="none" stroke="currentColor" stroke-width="2.5" viewBox="0 0 24 24">
+        <div class="p-3.5 sm:p-4 rounded-2xl bg-success text-white shadow-sm flex items-center gap-3">
+            <svg class="w-5 h-5 shrink-0" fill="none" stroke="currentColor" stroke-width="2.5" viewBox="0 0 24 24">
                 <path stroke-linecap="round" stroke-linejoin="round" d="M5 13l4 4L19 7"/>
             </svg>
-            <span class="font-semibold text-sm sm:text-base">{{ session('success') }}</span>
+            <span class="font-semibold text-xs sm:text-sm">{{ session('success') }}</span>
         </div>
     @endif
 
     @if(session('error'))
-        <div class="p-4 rounded-xl bg-alertred text-white shadow-sm flex items-center gap-3">
-            <svg class="w-6 h-6 shrink-0" fill="none" stroke="currentColor" stroke-width="2.5" viewBox="0 0 24 24">
+        <div class="p-3.5 sm:p-4 rounded-2xl bg-alertred text-white shadow-sm flex items-center gap-3">
+            <svg class="w-5 h-5 shrink-0" fill="none" stroke="currentColor" stroke-width="2.5" viewBox="0 0 24 24">
                 <path stroke-linecap="round" stroke-linejoin="round" d="M12 9v2m0 4h.01M10.29 3.86l-7.4 12.82A2 2 0 004.62 19.5h14.76a2 2 0 001.73-2.82l-7.4-12.82a2 2 0 00-3.42 0z"/>
             </svg>
-            <span class="font-semibold text-sm sm:text-base">{{ session('error') }}</span>
+            <span class="font-semibold text-xs sm:text-sm">{{ session('error') }}</span>
         </div>
     @endif
 
     <!-- =================================================================== -->
     <!-- TOP SECTION: PROFILE STATUS + DIGITAL QR PASS                       -->
     <!-- =================================================================== -->
-    <div class="grid grid-cols-1 xl:grid-cols-12 gap-5">
+    <div class="grid grid-cols-1 xl:grid-cols-12 gap-4 sm:gap-5">
 
         <!-- Left (7 cols): Employee Profile & Today's Shift/Log -->
-        <div class="xl:col-span-7 bg-white rounded-2xl shadow-sm border border-gray-200 p-5 sm:p-6 flex flex-col justify-between gap-5">
-            <div class="flex items-center gap-4">
-                <div class="relative w-16 h-16 sm:w-18 sm:h-18 rounded-2xl bg-forest text-white flex items-center justify-center font-extrabold text-xl shrink-0 overflow-hidden border border-gray-200 shadow-xs">
+        <div class="xl:col-span-7 bg-white rounded-2xl shadow-sm border border-gray-200 p-4 sm:p-6 flex flex-col justify-between gap-4">
+
+            <!-- Clean 2-Line Identity Header -->
+            <div class="flex items-center gap-3.5 sm:gap-4">
+                <div class="relative w-16 h-16 sm:w-18 sm:h-18 rounded-2xl bg-forest text-white flex items-center justify-center font-extrabold text-lg sm:text-xl shrink-0 overflow-hidden border border-gray-200 shadow-2xs">
                     <span>{{ $initials }}</span>
-                    @if(!empty($employee?->photo_path))
+                    @if($photoUrl)
                         <img
-                            src="{{ asset('storage/' . ltrim($employee->photo_path, '/')) }}"
+                            src="{{ $photoUrl }}"
                             alt="{{ $empName }}"
                             onerror="this.remove()"
                             class="absolute inset-0 w-full h-full object-cover"
@@ -67,60 +85,43 @@
                 </div>
 
                 <div class="min-w-0 flex-1">
-                    <div class="flex flex-wrap items-center gap-2">
-                        <h2 class="text-lg sm:text-xl font-extrabold text-charcoal truncate">
-                            {{ $empName }}
-                        </h2>
-                        @if(!empty($employee?->qr_code))
-                            <span class="font-mono text-[11px] font-bold px-2.5 py-0.5 rounded-md bg-softbg border border-gray-200 text-charcoal">
-                                {{ $employee->qr_code }}
-                            </span>
-                        @endif
-                    </div>
-
-                    <p class="text-xs sm:text-sm text-gray-500 mt-0.5">
+                    <h2 class="text-base sm:text-xl font-extrabold text-charcoal truncate leading-snug">
+                        {{ $empName }}
+                    </h2>
+                    <p class="text-xs sm:text-sm font-medium text-gray-500 truncate mt-0.5">
                         {{ $employee->position ?? 'Staff Member' }}
                     </p>
-
-                    @if(!empty($employee?->pin_code))
-                        <div class="mt-2 inline-flex items-center gap-2 px-2.5 py-1 rounded-lg bg-forest/10 border border-forest/20">
-                            <span class="text-[11px] font-semibold text-charcoal">Terminal PIN:</span>
-                            <span class="font-mono text-xs font-extrabold text-forest tracking-wider" x-text="showPin ? '{{ $employee->pin_code }}' : '••••'"></span>
-                            <button
-                                type="button"
-                                @click="showPin = !showPin"
-                                class="text-[11px] font-bold text-problue hover:underline cursor-pointer ml-1"
-                                x-text="showPin ? 'Hide' : 'Show'"
-                            ></button>
-                        </div>
-                    @endif
                 </div>
             </div>
 
             <!-- Today's Shift & Today's Log -->
-            <div class="grid grid-cols-1 sm:grid-cols-2 gap-3 pt-2 border-t border-gray-100">
-                <div class="bg-softbg border border-gray-200 rounded-xl px-4 py-3">
-                    <span class="block text-[10px] font-bold uppercase tracking-wider text-gray-400">Today's Shift ({{ now()->format('D') }})</span>
+            <div class="grid grid-cols-1 sm:grid-cols-2 gap-2.5 sm:gap-3 pt-3 border-t border-gray-100">
+                <div class="bg-softbg border border-gray-200/90 rounded-xl px-3.5 py-2.5 min-w-0">
+                    <span class="block text-[10px] font-bold uppercase tracking-wider text-gray-400">
+                        Today's Shift ({{ now()->format('D') }})
+                    </span>
                     @if($todaySchedule)
-                        <span class="block text-sm font-bold text-charcoal mt-0.5 font-mono">
-                            {{ \Carbon\Carbon::parse($todaySchedule->start_time)->format('h:i A') }} – {{ \Carbon\Carbon::parse($todaySchedule->end_time)->format('h:i A') }}
+                        <span class="block text-xs sm:text-sm font-bold text-charcoal mt-0.5 font-mono truncate">
+                            {{ \Carbon\Carbon::parse($todaySchedule->start_time)->format('g:i A') }} – {{ \Carbon\Carbon::parse($todaySchedule->end_time)->format('g:i A') }}
                         </span>
                     @else
-                        <span class="block text-sm font-bold text-gray-500 mt-0.5">Flexible / No Fixed Shift</span>
+                        <span class="block text-xs sm:text-sm font-bold text-gray-500 mt-0.5 truncate">Rest Day / No Fixed Shift</span>
                     @endif
                 </div>
 
-                <div class="bg-softbg border border-gray-200 rounded-xl px-4 py-3">
-                    <span class="block text-[10px] font-bold uppercase tracking-wider text-gray-400">Today's Attendance</span>
+                <div class="bg-softbg border border-gray-200/90 rounded-xl px-3.5 py-2.5 min-w-0">
+                    <span class="block text-[10px] font-bold uppercase tracking-wider text-gray-400">
+                        Today's Log
+                    </span>
                     @if(!$todayAttendance || !$todayAttendance->time_in)
-                        <span class="block text-sm font-bold text-gray-500 mt-0.5">Not Timed In Yet</span>
+                        <span class="block text-xs sm:text-sm font-bold text-gray-500 mt-0.5 truncate">Not Timed In Yet</span>
                     @elseif(is_null($todayAttendance->time_out))
-                        <span class="block text-sm font-bold text-forest mt-0.5">
-                            Timed In at {{ \Carbon\Carbon::parse($todayAttendance->time_in)->format('h:i A') }}
+                        <span class="block text-xs sm:text-sm font-bold text-forest mt-0.5 truncate">
+                            In at {{ \Carbon\Carbon::parse($todayAttendance->time_in)->format('g:i A') }}
                         </span>
                     @else
-                        <span class="block text-sm font-bold text-problue mt-0.5">
-                            {{ \Carbon\Carbon::parse($todayAttendance->time_in)->format('h:i A') }} – {{ \Carbon\Carbon::parse($todayAttendance->time_out)->format('h:i A') }}
+                        <span class="block text-xs sm:text-sm font-bold text-problue mt-0.5 font-mono truncate">
+                            {{ \Carbon\Carbon::parse($todayAttendance->time_in)->format('g:i A') }} – {{ \Carbon\Carbon::parse($todayAttendance->time_out)->format('g:i A') }}
                         </span>
                     @endif
                 </div>
@@ -128,22 +129,22 @@
         </div>
 
         <!-- Right (5 cols): My Digital QR Pass -->
-        <div class="xl:col-span-5 bg-gradient-to-br from-forest-dark via-forest to-emerald-700 text-white rounded-2xl shadow-sm p-5 sm:p-6 flex items-center justify-between gap-4 relative overflow-hidden">
+        <div class="xl:col-span-5 bg-gradient-to-br from-forest-dark via-forest to-emerald-700 text-white rounded-2xl shadow-sm p-4 sm:p-6 flex items-center justify-between gap-3.5 sm:gap-4 relative overflow-hidden">
             <div class="absolute -right-10 -bottom-10 w-36 h-36 rounded-full bg-white/5 pointer-events-none"></div>
 
-            <div class="min-w-0 flex-1 space-y-2 relative z-10">
+            <div class="min-w-0 flex-1 space-y-1.5 sm:space-y-2 relative z-10">
                 <span class="inline-block px-2.5 py-0.5 rounded-full bg-white/15 text-[10px] font-bold uppercase tracking-wider text-emerald-100">
                     Digital ID Pass
                 </span>
                 <h3 class="text-base sm:text-lg font-extrabold leading-snug">
-                    My Attendance QR Code
+                    Attendance QR
                 </h3>
                 <p class="text-xs text-emerald-100/90 leading-relaxed">
-                    Present this QR code to the scanner upon arrival and departure.
+                    Scan at the terminal upon arrival and departure.
                 </p>
 
                 @if(!empty($employee?->qr_code))
-                    <div class="pt-1 flex flex-wrap items-center gap-2">
+                    <div class="pt-1">
                         <button
                             type="button"
                             @click="qrZoomOpen = true"
@@ -163,17 +164,17 @@
                 <button
                     type="button"
                     @click="qrZoomOpen = true"
-                    title="Click to enlarge QR code"
-                    class="bg-white p-2.5 rounded-2xl shadow-md shrink-0 text-center group cursor-pointer hover:scale-105 transition-transform relative z-10"
+                    title="Tap to enlarge QR code"
+                    class="bg-white p-2 sm:p-2.5 rounded-2xl shadow-md shrink-0 text-center cursor-pointer hover:scale-105 transition-transform relative z-10"
                 >
-                    <div class="w-24 h-24 sm:w-28 sm:h-28 flex items-center justify-center">
+                    <div class="w-22 h-22 sm:w-28 sm:h-28 flex items-center justify-center">
                         @if(class_exists(\SimpleSoftwareIO\QrCode\Facades\QrCode::class))
-                            {!! \SimpleSoftwareIO\QrCode\Facades\QrCode::size(104)->margin(0)->generate($employee->qr_code) !!}
+                            {!! \SimpleSoftwareIO\QrCode\Facades\QrCode::size(96)->margin(0)->generate($employee->qr_code) !!}
                         @else
                             <span class="font-mono text-xs font-bold text-charcoal">{{ $employee->qr_code }}</span>
                         @endif
                     </div>
-                    <span class="block font-mono text-[10px] font-extrabold text-charcoal mt-1.5 tracking-tight">
+                    <span class="block font-mono text-[10px] font-extrabold text-charcoal mt-1 tracking-tight">
                         {{ $employee->qr_code }}
                     </span>
                 </button>
@@ -185,7 +186,7 @@
     <!-- =================================================================== -->
     <!-- 4 KPI SUMMARY CARDS (HOURS, LATE & ABSENT COUNTERS)                 -->
     <!-- =================================================================== -->
-    <div class="grid grid-cols-2 lg:grid-cols-4 gap-4">
+    <div class="grid grid-cols-2 lg:grid-cols-4 gap-3 sm:gap-4">
 
         <!-- Weekly Hours -->
         <div class="bg-white rounded-2xl shadow-sm border border-gray-200 p-4 sm:p-5">
@@ -193,7 +194,7 @@
             <p class="text-2xl sm:text-3xl font-extrabold text-forest mt-1">
                 {{ number_format((float) $weeklyHours, 1) }} <span class="text-xs font-bold text-gray-400">hrs</span>
             </p>
-            <p class="text-[11px] text-gray-500 mt-1">Total logged hours</p>
+            <p class="text-[11px] text-gray-500 mt-1">Logged hours</p>
         </div>
 
         <!-- Monthly Hours -->
@@ -211,7 +212,7 @@
             <p class="text-2xl sm:text-3xl font-extrabold {{ $lateCount > 0 ? 'text-amber-600' : 'text-charcoal' }} mt-1">
                 {{ $lateCount }}
             </p>
-            <p class="text-[11px] text-gray-500 mt-1">Recorded this month</p>
+            <p class="text-[11px] text-gray-500 mt-1">This month</p>
         </div>
 
         <!-- Absent Counter -->
@@ -220,7 +221,7 @@
             <p class="text-2xl sm:text-3xl font-extrabold {{ $absentCount > 0 ? 'text-alertred' : 'text-charcoal' }} mt-1">
                 {{ $absentCount }}
             </p>
-            <p class="text-[11px] text-gray-500 mt-1">Recorded this month</p>
+            <p class="text-[11px] text-gray-500 mt-1">This month</p>
         </div>
 
     </div>
@@ -228,27 +229,24 @@
     <!-- =================================================================== -->
     <!-- WEEKLY SCHEDULE STRIP (READ-ONLY)                                   -->
     <!-- =================================================================== -->
-    <div class="bg-white rounded-2xl shadow-sm border border-gray-200 p-5 space-y-4">
-        <div class="flex items-center justify-between">
-            <div>
-                <h3 class="text-base font-bold text-charcoal">My Assigned Weekly Schedule</h3>
-                <p class="text-xs text-gray-500">Current shift assignments managed by your supervisor.</p>
-            </div>
+    <div class="bg-white rounded-2xl shadow-sm border border-gray-200 p-4 sm:p-5 space-y-3.5">
+        <div class="flex items-center justify-between gap-2">
+            <h3 class="text-sm sm:text-base font-bold text-charcoal">My Weekly Schedule</h3>
             @if(Route::has('employee.schedule'))
-                <a href="{{ route('employee.schedule') }}" class="text-xs font-semibold text-problue hover:underline">
+                <a href="{{ route('employee.schedule') }}" class="text-xs font-semibold text-problue hover:underline shrink-0">
                     Full Schedule &rarr;
                 </a>
             @endif
         </div>
 
-        <div class="grid grid-cols-2 sm:grid-cols-4 lg:grid-cols-7 gap-2.5">
+        <div class="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-6 gap-2 sm:gap-2.5">
             @foreach($daysOfWeek as $day)
                 @php
                     $slot    = $scheduleMap->get(strtolower($day));
                     $isToday = strtolower(now()->format('l')) === strtolower($day);
                 @endphp
-                <div class="p-3 rounded-xl border {{ $isToday ? 'border-forest bg-forest/5 ring-1 ring-forest/20' : ($slot ? 'border-gray-200 bg-softbg' : 'border-gray-100 bg-gray-50/60') }}">
-                    <div class="flex items-center justify-between">
+                <div class="p-3 rounded-xl border {{ $isToday ? 'border-forest bg-forest/5 ring-1 ring-forest/20' : ($slot ? 'border-gray-200 bg-softbg' : 'border-gray-200/70 bg-gray-50/60') }}">
+                    <div class="flex items-center justify-between gap-1">
                         <span class="text-[11px] font-extrabold uppercase {{ $isToday ? 'text-forest' : 'text-gray-500' }}">
                             {{ substr($day, 0, 3) }}
                         </span>
@@ -262,10 +260,10 @@
                             {{ \Carbon\Carbon::parse($slot->start_time)->format('g:i A') }}
                         </p>
                         <p class="font-mono text-[11px] text-gray-500">
-                            to {{ \Carbon\Carbon::parse($slot->end_time)->format('g:i A') }}
+                            {{ \Carbon\Carbon::parse($slot->end_time)->format('g:i A') }}
                         </p>
                     @else
-                        <p class="text-xs font-medium text-gray-400 mt-2">Rest Day</p>
+                        <p class="text-xs font-medium text-gray-300 mt-2">&mdash;</p>
                     @endif
                 </div>
             @endforeach
@@ -276,14 +274,11 @@
     <!-- RECENT ATTENDANCE HISTORY (READ-ONLY)                               -->
     <!-- =================================================================== -->
     <div class="bg-white rounded-2xl shadow-sm border border-gray-200 overflow-hidden">
-        <div class="p-5 border-b border-gray-200 flex items-center justify-between">
-            <div>
-                <h3 class="text-base font-bold text-charcoal">Recent Attendance Logs</h3>
-                <p class="text-xs text-gray-500">Your latest time-in and time-out records.</p>
-            </div>
+        <div class="p-4 sm:p-5 border-b border-gray-200 flex items-center justify-between gap-2">
+            <h3 class="text-sm sm:text-base font-bold text-charcoal">Recent Attendance Logs</h3>
             @if(Route::has('employee.attendance'))
-                <a href="{{ route('employee.attendance') }}" class="text-xs font-semibold text-problue hover:underline">
-                    View All History &rarr;
+                <a href="{{ route('employee.attendance') }}" class="text-xs font-semibold text-problue hover:underline shrink-0">
+                    View All &rarr;
                 </a>
             @endif
         </div>
@@ -298,9 +293,9 @@
                         ? round(\Carbon\Carbon::parse($log->time_in)->diffInMinutes(\Carbon\Carbon::parse($log->time_out)) / 60, 2)
                         : null);
                 @endphp
-                <div class="p-4 flex items-center justify-between gap-3">
-                    <div class="space-y-1">
-                        <p class="font-bold text-sm text-charcoal">
+                <div class="p-3.5 sm:p-4 flex items-center justify-between gap-3">
+                    <div class="space-y-1 min-w-0">
+                        <p class="font-bold text-sm text-charcoal truncate">
                             {{ $logDate ? \Carbon\Carbon::parse($logDate)->format('M d, Y (D)') : '—' }}
                         </p>
                         <p class="font-mono text-xs text-gray-600">
@@ -339,7 +334,7 @@
         <div class="hidden md:block overflow-x-auto">
             <table class="w-full text-left border-collapse">
                 <thead>
-                    <tr class="bg-gray-50 border-b border-gray-200 text-xs uppercase tracking-wider text-charcoal font-bold">
+                    <tr class="bg-gray-50 border-b border-gray-200 text-xs uppercase tracking-wider text-gray-500 font-bold">
                         <th class="px-5 py-3.5">Date</th>
                         <th class="px-5 py-3.5">Time In</th>
                         <th class="px-5 py-3.5">Time Out</th>
@@ -449,4 +444,8 @@
     @endif
 
 </div>
+
+<style>
+    [x-cloak] { display: none !important; }
+</style>
 @endsection
