@@ -31,25 +31,31 @@ class SettingController extends Controller
         $settings = [
             'company_name'          => $this->getSetting('company_name', 'Wangjee Agribiotech'),
             'grace_period_minutes'  => (int) $this->getSetting('grace_period_minutes', 15),
-            'scan_cooldown_minutes' => (int) $this->getSetting('scan_cooldown_minutes', 5),
-            'timezone'              => $this->getSetting('timezone', config('app.timezone', 'Asia/Manila')),
+            'scan_cooldown_seconds' => (int) $this->getSetting('scan_cooldown_seconds', 60), 'timezone'              =>$this->getSetting('timezone', config('app.timezone', 'Asia/Manila')),
         ];
 
-        $adminsQuery = User::query()->orderBy('id');
-        if (Schema::hasColumn('users', 'role')) {
-            $adminsQuery->where('role', 'admin');
-        }
+        $hasRoleCol = Schema::hasColumn('users', 'role');
 
-        $admins     = $adminsQuery->get();
-        $adminCount = $admins->count();
-        $backups    = $this->listSavedBackups();
-        $activeTab  = session('active_tab', $request->get('tab', 'general'));
+        $adminsQuery = User::query()->orderBy('id');
+        if ($hasRoleCol) {$adminsQuery->where('role', 'admin');
+        }
+        $admins     =$adminsQuery->get();
+        $adminCount =$admins->count();
+
+        $archivedAdminsQuery = User::onlyTrashed()->orderByDesc('deleted_at');
+        if ($hasRoleCol) {$archivedAdminsQuery->where('role', 'admin');
+        }
+        $archivedAdmins =$archivedAdminsQuery->get();
+
+        $backups   =$this->listSavedBackups();
+        $activeTab = session('active_tab',$request->get('tab', 'general'));
 
         return view('admin.settings.index', compact(
             'currentUser',
             'settings',
             'admins',
             'adminCount',
+            'archivedAdmins',
             'backups',
             'activeTab'
         ));
@@ -57,17 +63,17 @@ class SettingController extends Controller
 
     public function updateGeneral(Request $request)
     {
-        $validated = $request->validate([
+        $validated =$request->validate([
             'company_name'          => 'required|string|max:120',
             'grace_period_minutes'  => 'required|integer|min:0|max:120',
-            'scan_cooldown_minutes' => 'required|integer|min:0|max:60',
+            'scan_cooldown_seconds' => 'required|integer|min:5|max:600',
             'timezone'              => 'required|string|max:64',
         ]);
 
         if (class_exists(Setting::class) && Schema::hasTable('settings')) {
             Setting::setValue('company_name', trim($validated['company_name']));
             Setting::setValue('grace_period_minutes', (int) $validated['grace_period_minutes']);
-            Setting::setValue('scan_cooldown_minutes', (int) $validated['scan_cooldown_minutes']);
+            Setting::setValue('scan_cooldown_seconds', (int) $validated['scan_cooldown_seconds']);
             Setting::setValue('timezone', $validated['timezone']);
         }
 
@@ -78,21 +84,19 @@ class SettingController extends Controller
 
     public function storeAdmin(Request $request)
     {
-        $validated = $request->validate([
+        $validated =$request->validate([
             'name'     => 'required|string|max:120',
             'email'    => 'required|email|max:150',
             'password' => 'required|string|min:6|confirmed',
         ]);
 
         $email    = strtolower(trim($validated['email']));
-        $existing = method_exists(User::class, 'withTrashed')
-            ? User::withTrashed()->where('email', $email)->first()
-            : User::where('email', $email)->first();
+        $existing = User::withTrashed()->where('email',$email)->first();
 
-        if ($existing && (!method_exists($existing, 'trashed') || !$existing->trashed())) {
+        if ($existing && !$existing->trashed()) {
             return back()
                 ->with('active_tab', 'admins')
-                ->with('error', 'That email address is already registered to another account.');
+                ->with('error', 'That email address is already registered to an active account.');
         }
 
         $payload = [
@@ -107,9 +111,8 @@ class SettingController extends Controller
 
         if ($existing) {
             $existing->fill($payload);
-            $existing->restore();
-            $existing->save();
-            $admin = $existing;
+            $existing->restore();$existing->save();
+            $admin =$existing;
         } else {
             $admin = User::create($payload);
         }
@@ -119,65 +122,91 @@ class SettingController extends Controller
             ->with('success', "{$admin->name} has been added as Admin (Owner/Manager).");
     }
 
-    public function updateAdmin(Request $request, int $id)
+    public function archiveAdmin(Request $request, int$id)
     {
-        $admin = User::findOrFail($id);
-
-        $validated = $request->validate([
-            'name'     => 'required|string|max:120',
-            'email'    => ['required', 'email', 'max:150', Rule::unique('users', 'email')->ignore($admin->id)],
-            'password' => 'nullable|string|min:6|confirmed',
+        $request->validate([
+            'current_password' => 'required|string',
         ]);
 
-        $admin->name  = trim($validated['name']);
-        $admin->email = strtolower(trim($validated['email']));
-
-        if (!empty($validated['password'])) {
-            $admin->password = Hash::make($validated['password']);
-        }
-
-        $admin->save();
-
-        return back()
-            ->with('active_tab', 'admins')
-            ->with('success', "Updated {$admin->name} (Admin — Owner/Manager).");
-    }
-
-    public function destroyAdmin(int $id)
-    {
         $currentUser = Auth::user();
 
-        if ($currentUser->id === $id) {
+        if (!Hash::check($request->input('current_password'),$currentUser->password)) {
             return back()
                 ->with('active_tab', 'admins')
-                ->with('error', 'You cannot remove your own currently logged-in account.');
+                ->with('error', 'Incorrect password. Admin account was not archived.');
+        }
+
+        if ($currentUser->id ===$id) {
+            return back()
+                ->with('active_tab', 'admins')
+                ->with('error', 'You cannot archive your own currently logged-in account.');
         }
 
         if ($this->countAdmins() <= 1) {
             return back()
                 ->with('active_tab', 'admins')
-                ->with('error', 'Cannot remove the last remaining Admin (Owner/Manager) account.');
+                ->with('error', 'Cannot archive the last remaining Admin (Owner/Manager) account.');
         }
 
-        $target = User::findOrFail($id);
-        $name   = $target->name;
-
-        if (method_exists($target, 'forceDelete')) {
-            $target->forceDelete();
-        } else {
-            $target->delete();
+        $query = User::query();
+        if (Schema::hasColumn('users', 'role')) {
+            $query->where('role', 'admin');
         }
+
+        $target = $query->findOrFail($id);
+        $name   =$target->name;
+
+        $target->delete();
 
         return back()
             ->with('active_tab', 'admins')
-            ->with('success', "Admin (Owner/Manager) account for {$name} has been removed.");
+            ->with('success', "Admin account for {$name} has been archived and portal access revoked.");
+    }
+
+    public function restoreAdmin(int $id)
+    {
+        $query = User::onlyTrashed();
+        if (Schema::hasColumn('users', 'role')) {
+            $query->where('role', 'admin');
+        }
+
+        $target =$query->findOrFail($id);$target->restore();
+
+        return back()
+            ->with('active_tab', 'admins')
+            ->with('success', "Admin account for {$target->name} has been restored.");
+    }
+
+    public function forceDeleteAdmin(int $id)
+    {
+        $currentUser = Auth::user();
+
+        if ($currentUser->id ===$id) {
+            return back()
+                ->with('active_tab', 'admins')
+                ->with('error', 'You cannot delete your own account.');
+        }
+
+        $query = User::onlyTrashed();
+        if (Schema::hasColumn('users', 'role')) {
+            $query->where('role', 'admin');
+        }
+
+        $target = $query->findOrFail($id);
+        $name   =$target->name;
+
+        $target->forceDelete();
+
+        return back()
+            ->with('active_tab', 'admins')
+            ->with('success', "Archived admin account for {$name} has been permanently deleted.");
     }
 
     public function updateProfile(Request $request)
     {
         $user = Auth::user();
 
-        $validated = $request->validate([
+        $validated =$request->validate([
             'name'  => 'required|string|max:120',
             'email' => ['required', 'email', 'max:150', Rule::unique('users', 'email')->ignore($user->id)],
         ]);
@@ -196,12 +225,12 @@ class SettingController extends Controller
     {
         $user = Auth::user();
 
-        $validated = $request->validate([
+        $validated =$request->validate([
             'current_password' => 'required|string',
             'password'         => 'required|string|min:6|confirmed',
         ]);
 
-        if (!Hash::check($validated['current_password'], $user->password)) {
+        if (!Hash::check($validated['current_password'],$user->password)) {
             return back()
                 ->with('active_tab', 'profile')
                 ->with('error', 'Your current password is incorrect.');
@@ -221,13 +250,10 @@ class SettingController extends Controller
         $dir = storage_path('app/backups');
         File::ensureDirectoryExists($dir);
 
-        $tablesData = [];
-        $counts     = [];
+        $tablesData = [];$counts     = [];
 
-        foreach ($this->backupTables as $table) {
-            if (Schema::hasTable($table)) {
-                $rows = DB::table($table)->get()->map(fn ($row) => (array) $row)->all();
-                $tablesData[$table] = $rows;
+        foreach ($this->backupTables as$table) {
+            if (Schema::hasTable($table)) {$rows = DB::table($table)->get()->map(fn ($row) => (array) $row)->all();$tablesData[$table] =$rows;
                 $counts[$table]     = count($rows);
             }
         }
@@ -247,7 +273,7 @@ class SettingController extends Controller
         File::put($fullPath, json_encode($payload, JSON_PRETTY_PRINT | JSON_UNESCAPED_UNICODE));
 
         if ($request->boolean('download_now')) {
-            return response()->download($fullPath, $filename, [
+            return response()->download($fullPath,$filename, [
                 'Content-Type' => 'application/json',
             ]);
         }
@@ -326,8 +352,8 @@ class SettingController extends Controller
         try {
             Schema::disableForeignKeyConstraints();
 
-            DB::transaction(function () use ($decoded, $currentUserSnapshot) {
-                foreach ($this->backupTables as $table) {
+            DB::transaction(function () use ($decoded,$currentUserSnapshot) {
+                foreach ($this->backupTables as$table) {
                     if (!Schema::hasTable($table) || !isset($decoded['tables'][$table]) || !is_array($decoded['tables'][$table])) {
                         continue;
                     }
@@ -336,27 +362,23 @@ class SettingController extends Controller
                     DB::table($table)->delete();
 
                     $rowsToInsert = [];
-                    foreach ($decoded['tables'][$table] as $row) {
-                        if (!is_array($row)) {
-                            continue;
-                        }
-                        $filtered = array_intersect_key($row, $validColumns);
+                    foreach ($decoded['tables'][$table] as$row) {
+                        if (!is_array($row)) { continue; }$filtered = array_intersect_key($row,$validColumns);
                         if (!empty($filtered)) {
-                            $rowsToInsert[] = $filtered;
+                            $rowsToInsert[] =$filtered;
                         }
                     }
 
-                    foreach (array_chunk($rowsToInsert, 200) as $chunk) {
+                    foreach (array_chunk($rowsToInsert, 200) as$chunk) {
                         DB::table($table)->insert($chunk);
                     }
                 }
 
                 // Ensure the currently logged-in Admin (Owner/Manager) stays intact
                 if (!empty($currentUserSnapshot) && Schema::hasTable('users')) {
-                    $exists = DB::table('users')->where('id', $currentUserSnapshot['id'])->exists();
-                    if (!$exists) {
-                        $validUserCols = array_flip(Schema::getColumnListing('users'));
-                        DB::table('users')->insert(array_intersect_key($currentUserSnapshot, $validUserCols));
+                    $exists = DB::table('users')->where('id',$currentUserSnapshot['id'])->exists();
+                    if (!$exists) {$validUserCols = array_flip(Schema::getColumnListing('users'));
+                        DB::table('users')->insert(array_intersect_key($currentUserSnapshot,$validUserCols));
                     }
                 }
             });
@@ -382,15 +404,14 @@ class SettingController extends Controller
 
         $files = collect(File::files($dir))
             ->filter(fn ($file) => str_ends_with($file->getFilename(), '.json'))
-            ->sortByDesc(fn ($file) => $file->getMTime())
+            ->sortByDesc(fn ($file) =>$file->getMTime())
             ->values();
 
         return $files->map(function ($file) {
             $meta = json_decode(File::get($file->getPathname()), true) ?: [];
             return [
                 'filename'   => $file->getFilename(),
-                'size_kb'    => round($file->getSize() / 1024, 1),
-                'created_at' => Carbon::createFromTimestamp($file->getMTime())->format('M d, Y h:i A'),
+                'size_kb'    => round($file->getSize() / 1024, 1), 'created_at' => Carbon::createFromTimestamp($file->getMTime())->format('M d, Y h:i A'),
                 'created_by' => $meta['created_by'] ?? 'System',
                 'counts'     => $meta['counts'] ?? [],
             ];
@@ -400,12 +421,12 @@ class SettingController extends Controller
     private function resolveBackupPath(string $filename): ?string
     {
         $safeName = basename($filename);
-        if (!preg_match('/^wangjeetime-backup-[a-zA-Z0-9_-]+\.json$/', $safeName)) {
+        if (!preg_match('/^wangjeetime-backup-[a-zA-Z0-9_-]+\.json$/',$safeName)) {
             return null;
         }
 
         $path = storage_path('app/backups' . DIRECTORY_SEPARATOR . $safeName);
-        return File::exists($path) ? $path : null;
+        return File::exists($path) ?$path : null;
     }
 
     private function countAdmins(): int
@@ -418,10 +439,10 @@ class SettingController extends Controller
         return $query->count();
     }
 
-    private function getSetting(string $key, mixed $default = null): mixed
+    private function getSetting(string $key, mixed$default = null): mixed
     {
         if (class_exists(Setting::class) && Schema::hasTable('settings')) {
-            return Setting::getValue($key, $default);
+            return Setting::getValue($key,$default);
         }
 
         return $default;

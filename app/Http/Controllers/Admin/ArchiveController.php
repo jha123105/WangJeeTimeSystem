@@ -13,14 +13,28 @@ class ArchiveController extends Controller
 {
     public function index(Request $request)
     {
-        $search = trim((string) $request->get('search', ''));
+        $search          = trim((string) $request->get('search', ''));
+        $usersSoftDelete = Schema::hasColumn('users', 'deleted_at');
 
-        $query = Employee::onlyTrashed()->latest('deleted_at');
+        $query = Employee::onlyTrashed()
+            ->with(['user' => function ($q) use ($usersSoftDelete) {
+                if ($usersSoftDelete) {
+                    $q->withTrashed();
+                }
+            }])
+            ->latest('deleted_at');
 
         if ($search !== '') {
-            $query->where(function ($q) use ($search) {
+            $query->where(function ($q) use ($search, $usersSoftDelete) {
                 $q->where('full_name', 'like', "%{$search}%")
-                  ->orWhere('position', 'like', "%{$search}%");
+                  ->orWhere('position', 'like', "%{$search}%")
+                  ->orWhere('qr_code', 'like', "%{$search}%")
+                  ->orWhereHas('user', function ($uq) use ($search, $usersSoftDelete) {
+                      if ($usersSoftDelete) {
+                          $uq->withTrashed();
+                      }
+                      $uq->where('email', 'like', "%{$search}%");
+                  });
             });
         }
 

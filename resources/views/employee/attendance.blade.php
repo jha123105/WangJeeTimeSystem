@@ -39,6 +39,9 @@
                 <option value="">All Statuses</option>
                 <option value="present" {{ $status === 'present' ? 'selected' : '' }}>On Time</option>
                 <option value="late" {{ $status === 'late' ? 'selected' : '' }}>Late</option>
+                <option value="undertime" {{ $status === 'undertime' ? 'selected' : '' }}>Undertime</option>
+                <option value="absent" {{ $status === 'absent' ? 'selected' : '' }}>Absent</option>
+                <option value="unscheduled" {{ $status === 'unscheduled' ? 'selected' : '' }}>Unscheduled</option>
             </select>
         </form>
     </div>
@@ -66,9 +69,19 @@
     <!-- ATTENDANCE HISTORY CONTAINER -->
     <div class="bg-white rounded-2xl shadow-sm border border-gray-200 overflow-hidden">
 
-        <!-- MOBILE VIEW: STACKED LOG CARDS (No Horizontal Scroll) -->
+        <!-- MOBILE VIEW: STACKED LOG CARDS -->
         <div class="md:hidden divide-y divide-gray-200">
             @forelse($logs as $log)
+                @php
+                    $st = strtolower((string) $log->status);
+                    $badgeClass = match ($st) {
+                        'late'        => 'bg-alertred text-white',
+                        'absent'      => 'bg-red-100 text-alertred',
+                        'undertime'   => 'bg-warning/20 text-amber-800',
+                        'unscheduled' => 'bg-problue/15 text-problue',
+                        default       => 'bg-success/15 text-forest',
+                    };
+                @endphp
                 <div class="p-4 space-y-2.5">
                     <div class="flex items-start justify-between gap-2">
                         <div>
@@ -79,11 +92,10 @@
                         </div>
 
                         <div class="flex flex-col items-end gap-1 shrink-0">
-                            <span class="px-2.5 py-0.5 rounded-full text-[11px] font-bold uppercase
-                                {{ $log->status === 'late' ? 'bg-alertred text-white' : 'bg-success/15 text-forest' }}">
-                                {{ $log->status === 'present' ? 'On Time' : $log->status }}
+                            <span class="px-2.5 py-0.5 rounded-full text-[11px] font-bold uppercase {{ $badgeClass }}">
+                                {{ $st === 'present' ? 'On Time' : $log->status }}
                             </span>
-                            @if(($log->undertime_minutes ?? 0) > 0)
+                            @if(($log->undertime_minutes ?? 0) > 0 && $st !== 'undertime')
                                 <span class="px-2 py-0.5 rounded-full text-[10px] font-semibold bg-warning/20 text-amber-800">
                                     -{{ $log->undertime_minutes }}m UT
                                 </span>
@@ -134,6 +146,16 @@
                 </thead>
                 <tbody class="divide-y divide-gray-100 text-sm text-charcoal">
                     @forelse($logs as $log)
+                        @php
+                            $st = strtolower((string) $log->status);
+                            $badgeClass = match ($st) {
+                                'late'        => 'bg-alertred text-white',
+                                'absent'      => 'bg-red-100 text-alertred',
+                                'undertime'   => 'bg-warning/20 text-amber-800',
+                                'unscheduled' => 'bg-problue/15 text-problue',
+                                default       => 'bg-success/15 text-forest',
+                            };
+                        @endphp
                         <tr class="hover:bg-softbg/60 transition">
                             <td class="px-5 py-3.5 font-semibold whitespace-nowrap">
                                 {{ $log->date->format('D, M d, Y') }}
@@ -152,11 +174,10 @@
                             </td>
                             <td class="px-5 py-3.5 whitespace-nowrap text-right">
                                 <div class="inline-flex items-center gap-1.5">
-                                    <span class="px-2.5 py-1 rounded-full text-xs font-bold uppercase
-                                        {{ $log->status === 'late' ? 'bg-alertred text-white' : 'bg-success/15 text-forest' }}">
-                                        {{ $log->status === 'present' ? 'On Time' : $log->status }}
+                                    <span class="px-2.5 py-1 rounded-full text-xs font-bold uppercase {{ $badgeClass }}">
+                                        {{ $st === 'present' ? 'On Time' : $log->status }}
                                     </span>
-                                    @if(($log->undertime_minutes ?? 0) > 0)
+                                    @if(($log->undertime_minutes ?? 0) > 0 && $st !== 'undertime')
                                         <span class="px-2 py-0.5 rounded-full text-[11px] font-semibold bg-warning/20 text-amber-800">
                                             -{{ $log->undertime_minutes }}m UT
                                         </span>

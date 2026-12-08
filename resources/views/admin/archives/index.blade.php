@@ -6,9 +6,24 @@
 @section('content')
 @php
     $search = $search ?? trim((string) request()->get('search', ''));
+    $usersSoftDelete = \Illuminate\Support\Facades\Schema::hasColumn('users', 'deleted_at');
     $archivedEmployees = $archivedEmployees ?? $employees ?? \App\Models\Employee::onlyTrashed()
-        ->with('user')
-        ->when($search !== '', fn ($q) => $q->where('full_name', 'like', "%{$search}%")->orWhere('position', 'like', "%{$search}%"))
+        ->with(['user' => function ($q) use ($usersSoftDelete) {
+            if ($usersSoftDelete) {
+                $q->withTrashed();
+            }
+        }])
+        ->when($search !== '', function ($q) use ($search, $usersSoftDelete) {
+            $q->where('full_name', 'like', "%{$search}%")
+              ->orWhere('position', 'like', "%{$search}%")
+              ->orWhere('qr_code', 'like', "%{$search}%")
+              ->orWhereHas('user', function ($uq) use ($search, $usersSoftDelete) {
+                  if ($usersSoftDelete) {
+                      $uq->withTrashed();
+                  }
+                  $uq->where('email', 'like', "%{$search}%");
+              });
+        })
         ->orderByDesc('deleted_at')
         ->paginate(15)
         ->withQueryString();
@@ -47,8 +62,8 @@
                 type="text"
                 name="search"
                 value="{{ $search }}"
-                placeholder="Search archived staff..."
-                class="w-full sm:w-60 px-3.5 py-2 bg-softbg border border-gray-300 rounded-xl text-xs sm:text-sm text-charcoal focus:outline-none focus:border-problue"
+                placeholder="Search name, email, position..."
+                class="w-full sm:w-64 px-3.5 py-2 bg-softbg border border-gray-300 rounded-xl text-xs sm:text-sm text-charcoal focus:outline-none focus:border-problue"
             >
             <button type="submit" class="px-3.5 py-2 bg-softbg hover:bg-gray-200 border border-gray-300 text-charcoal text-xs sm:text-sm font-semibold rounded-xl cursor-pointer shrink-0">
                 Search
@@ -63,17 +78,13 @@
         <div class="md:hidden divide-y divide-gray-200">
             @forelse($archivedEmployees as $emp)
                 <div class="p-4 flex items-start justify-between gap-3">
-                    <div class="min-w-0 flex-1 space-y-1">
+                    <div class="min-w-0 flex-1 space-y-0.5">
                         <p class="font-bold text-sm text-charcoal truncate">{{ $emp->full_name }}</p>
                         <p class="text-xs text-gray-500 truncate">{{ $emp->position }}</p>
-                        <div class="flex flex-wrap items-center gap-2 pt-1">
-                            <span class="font-mono text-[11px] font-bold px-2 py-0.5 rounded bg-softbg border border-gray-200 text-charcoal">
-                                {{ $emp->qr_code }}
-                            </span>
-                            <span class="text-[11px] text-gray-400">
-                                Archived {{ $emp->deleted_at ? $emp->deleted_at->format('M d, Y') : '—' }}
-                            </span>
-                        </div>
+                        <p class="text-xs text-gray-600 truncate">{{ $emp->user?->email ?? '—' }}</p>
+                        <p class="text-[11px] text-gray-400 pt-1">
+                            Archived {{ $emp->deleted_at ? $emp->deleted_at->format('M d, Y h:i A') : '—' }}
+                        </p>
                     </div>
 
                     <!-- Horizontal 3-Dots Dropdown -->
@@ -151,7 +162,7 @@
                     <tr class="bg-gray-50 border-b border-gray-200 text-xs uppercase tracking-wider text-charcoal font-bold">
                         <th class="px-5 py-3.5">Employee Name</th>
                         <th class="px-5 py-3.5">Position</th>
-                        <th class="px-5 py-3.5">QR Code</th>
+                        <th class="px-5 py-3.5">Login Email</th>
                         <th class="px-5 py-3.5">Date Archived</th>
                         <th class="px-5 py-3.5 text-right w-16">Actions</th>
                     </tr>
@@ -161,9 +172,7 @@
                         <tr class="hover:bg-softbg/60 transition">
                             <td class="px-5 py-3.5 font-bold">{{ $emp->full_name }}</td>
                             <td class="px-5 py-3.5 text-gray-600">{{ $emp->position }}</td>
-                            <td class="px-5 py-3.5 font-mono text-xs">
-                                <span class="px-2.5 py-1 rounded-md bg-softbg border border-gray-200">{{ $emp->qr_code }}</span>
-                            </td>
+                            <td class="px-5 py-3.5 text-gray-600">{{ $emp->user?->email ?? '—' }}</td>
                             <td class="px-5 py-3.5 text-xs text-gray-500">
                                 {{ $emp->deleted_at ? $emp->deleted_at->format('M d, Y h:i A') : '—' }}
                             </td>

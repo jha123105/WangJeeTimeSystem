@@ -61,11 +61,11 @@ Route::middleware(['auth', 'role:admin'])->prefix('admin')->name('admin.')->grou
     Route::post('/settings/profile', [SettingController::class, 'updateProfile'])->name('settings.profile');
     Route::post('/settings/password', [SettingController::class, 'updatePassword'])->name('settings.password');
 
-    // Multi-Admin Management
+  // Multi-Admin Management
     Route::post('/settings/admins', [SettingController::class, 'storeAdmin'])->name('settings.admins.store');
-    Route::put('/settings/admins/{id}', [SettingController::class, 'updateAdmin'])->name('settings.admins.update');
-    Route::delete('/settings/admins/{id}', [SettingController::class, 'destroyAdmin'])->name('settings.admins.destroy');
-
+    Route::delete('/settings/admins/{id}/archive', [SettingController::class, 'archiveAdmin'])->name('settings.admins.archive');
+    Route::post('/settings/admins/{id}/restore', [SettingController::class, 'restoreAdmin'])->name('settings.admins.restore');
+    Route::delete('/settings/admins/{id}/force-delete', [SettingController::class, 'forceDeleteAdmin'])->name('settings.admins.force-delete');
     // Data Management: Backup & Restore
     Route::post('/settings/backup/create', [SettingController::class, 'createBackup'])->name('settings.backup.create');
     Route::get('/settings/backup/download/{filename}', [SettingController::class, 'downloadBackup'])->name('settings.backup.download');
