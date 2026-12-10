@@ -2,13 +2,14 @@
 
 namespace App\Http\Controllers;
 
-use App\Models\Employee;
 use App\Models\User;
-use App\Services\SmsService;
+use Illuminate\Auth\Events\PasswordReset;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Auth;
 use Illuminate\Support\Facades\Hash;
+use Illuminate\Support\Facades\Password;
 use Illuminate\Support\Facades\Schema;
+use Illuminate\Support\Str;
 
 class AuthController extends Controller
 {
@@ -17,6 +18,7 @@ class AuthController extends Controller
         if (Auth::check()) {
             return $this->redirectByRole(Auth::user());
         }
+
         return view('auth.login');
     }
 
@@ -59,189 +61,77 @@ class AuthController extends Controller
     }
 
     /**
-     * Step 1: Lookup Employee or Admin by registered phone number and send 6-digit SMS OTP.
+     * Show the email forgot-password form.
      */
-    public function sendSmsOtp(Request $request, SmsService $smsService)
+    public function showForgotPassword()
     {
-        $request->validate([
-            'phone_number' => ['required', 'string', 'min:10', 'max:20'],
-        ]);
-
-        $normalizedInput = SmsService::normalizePhNumber($request->phone_number);
-
-        if (strlen($normalizedInput) < 10) {
-            return back()
-                ->with('sms_modal_open', true)
-                ->with('sms_step', 1)
-                ->with('sms_error', 'Please enter a valid Philippine mobile number (e.g., 0917-123-4567).')
-                ->withInput();
-        }
-
-        [$user, $isArchived] = $this->findAccountByPhone($normalizedInput);
-
-        if ($isArchived) {
-            return back()
-                ->with('sms_modal_open', true)
-                ->with('sms_step', 1)
-                ->with('sms_error', 'This account has been archived. Please contact the administrator.')
-                ->withInput();
-        }
-
-        if (!$user) {
-            return back()
-                ->with('sms_modal_open', true)
-                ->with('sms_step', 1)
-                ->with('sms_error', 'No active Employee or Admin account is registered with that mobile number.')
-                ->withInput();
-        }
-
-        $otp     = (string) random_int(100000, 999999);
-        $message = "WangjeeTime Password Reset Code: {$otp}. Valid for 5 minutes. Do not share this code.";
-        $result  = $smsService->send($normalizedInput, $message);
-
-        if (!$result['sent']) {
-            return back()
-                ->with('sms_modal_open', true)
-                ->with('sms_step', 1)
-                ->with('sms_error', $result['message'])
-                ->withInput();
-        }
-
-        $request->session()->put('sms_password_reset', [
-            'user_id'      => $user->id,
-            'phone_masked' => SmsService::maskNumber($normalizedInput),
-            'phone_raw'    => $normalizedInput,
-            'otp_hash'     => Hash::make($otp),
-            'expires_at'   => now()->addMinutes(5)->timestamp,
-            'attempts'     => 0,
-            'demo_otp'     => $result['simulated'] ? $otp : null,
-        ]);
-
-        return back()
-            ->with('sms_modal_open', true)
-            ->with('sms_step', 2)
-            ->with('sms_info', 'A 6-digit verification code was sent via SMS to ' . SmsService::maskNumber($normalizedInput) . '.');
+        return view('auth.forgot-password');
     }
 
     /**
-     * Step 2: Verify 6-digit SMS OTP and update password for Employee or Admin.
+     * Send a password reset link to the given active email address.
      */
-    public function resetPasswordWithSms(Request $request)
+    public function sendResetLinkEmail(Request $request)
+    {
+        $validated = $request->validate([
+            'email' => ['required', 'email'],
+        ]);
+
+        $email = strtolower(trim($validated['email']));
+
+        if (Schema::hasColumn('users', 'deleted_at')) {
+            $archivedUser = User::onlyTrashed()->where('email', $email)->first();
+            if ($archivedUser) {
+                return back()
+                    ->withErrors(['email' => 'This account has been archived. Please contact the administrator.'])
+                    ->onlyInput('email');
+            }
+        }
+
+        $status = Password::sendResetLink(['email' => $email]);
+
+        return $status === Password::RESET_LINK_SENT
+            ? back()->with('status', __($status))
+            : back()->withErrors(['email' => __($status)])->onlyInput('email');
+    }
+
+    /**
+     * Show the new-password form from the emailed reset link.
+     */
+    public function showResetPassword(Request $request, string $token)
+    {
+        return view('auth.reset-password', [
+            'token' => $token,
+            'email' => $request->query('email', ''),
+        ]);
+    }
+
+    /**
+     * Validate the token and update the user's password.
+     */
+    public function resetPassword(Request $request)
     {
         $request->validate([
-            'otp'      => ['required', 'digits:6'],
+            'token'    => ['required'],
+            'email'    => ['required', 'email'],
             'password' => ['required', 'string', 'min:6', 'confirmed'],
         ]);
 
-        $resetData = $request->session()->get('sms_password_reset');
+        $status = Password::reset(
+            $request->only('email', 'password', 'password_confirmation', 'token'),
+            function (User $user, string $password) {
+                $user->forceFill([
+                    'password'       => Hash::make($password),
+                    'remember_token' => Str::random(60),
+                ])->save();
 
-        if (!$resetData || empty($resetData['user_id'])) {
-            return back()
-                ->with('sms_modal_open', true)
-                ->with('sms_step', 1)
-                ->with('sms_error', 'Your verification session expired. Please request a new SMS code.');
-        }
-
-        if (now()->timestamp > ($resetData['expires_at'] ?? 0)) {
-            $request->session()->forget('sms_password_reset');
-
-            return back()
-                ->with('sms_modal_open', true)
-                ->with('sms_step', 1)
-                ->with('sms_error', 'The 6-digit SMS code has expired. Please request a new one.');
-        }
-
-        if (($resetData['attempts'] ?? 0) >= 5) {
-            $request->session()->forget('sms_password_reset');
-
-            return back()
-                ->with('sms_modal_open', true)
-                ->with('sms_step', 1)
-                ->with('sms_error', 'Too many incorrect attempts. Please request a new SMS code.');
-        }
-
-        if (!Hash::check($request->otp, $resetData['otp_hash'])) {
-            $resetData['attempts'] = ($resetData['attempts'] ?? 0) + 1;
-            $request->session()->put('sms_password_reset', $resetData);
-
-            return back()
-                ->with('sms_modal_open', true)
-                ->with('sms_step', 2)
-                ->with('sms_error', 'Invalid 6-digit verification code. Please check your SMS and try again.');
-        }
-
-        $user = User::find($resetData['user_id']);
-
-        if (!$user) {
-            $request->session()->forget('sms_password_reset');
-
-            return back()
-                ->with('sms_modal_open', true)
-                ->with('sms_step', 1)
-                ->with('sms_error', 'Account not found. Please contact the administrator.');
-        }
-
-        $user->update([
-            'password' => Hash::make($request->password),
-        ]);
-
-        $request->session()->forget('sms_password_reset');
-
-        return redirect()
-            ->route('login')
-            ->with('status', 'Password updated successfully via SMS verification! You can now sign in.');
-    }
-
-    /**
-     * Find an active User (Employee or Admin) matching the normalized Philippine mobile number.
-     *
-     * @return array{0: ?User, 1: bool} [User|null, isArchived]
-     */
-    private function findAccountByPhone(string $normalizedPhone): array
-    {
-        // 1. Check active Employees first (employees.contact_number -> user)
-        $activeEmployee = Employee::whereNotNull('contact_number')
-            ->get()
-            ->first(fn ($emp) => SmsService::normalizePhNumber($emp->contact_number) === $normalizedPhone);
-
-        if ($activeEmployee && $activeEmployee->user_id) {
-            $user = User::find($activeEmployee->user_id);
-            if ($user) {
-                return [$user, false];
+                event(new PasswordReset($user));
             }
-        }
+        );
 
-        // 2. Check Users directly (covers Admin contact_number / phone)
-        $phoneCols = array_filter(['contact_number', 'phone'], fn ($col) => Schema::hasColumn('users', $col));
-
-        if (!empty($phoneCols)) {
-            $activeUser = User::all()->first(function ($u) use ($phoneCols, $normalizedPhone) {
-                foreach ($phoneCols as $col) {
-                    if (!empty($u->{$col}) && SmsService::normalizePhNumber($u->{$col}) === $normalizedPhone) {
-                        return true;
-                    }
-                }
-                return false;
-            });
-
-            if ($activeUser) {
-                return [$activeUser, false];
-            }
-        }
-
-        // 3. Check if the number belongs to an archived Employee
-        if (Schema::hasColumn('employees', 'deleted_at')) {
-            $archivedEmployee = Employee::onlyTrashed()
-                ->whereNotNull('contact_number')
-                ->get()
-                ->first(fn ($emp) => SmsService::normalizePhNumber($emp->contact_number) === $normalizedPhone);
-
-            if ($archivedEmployee) {
-                return [null, true];
-            }
-        }
-
-        return [null, false];
+        return $status === Password::PASSWORD_RESET
+            ? redirect()->route('login')->with('status', __($status))
+            : back()->withInput($request->only('email'))->withErrors(['email' => __($status)]);
     }
 
     private function redirectByRole(User $user)

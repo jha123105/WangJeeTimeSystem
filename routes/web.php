@@ -18,9 +18,13 @@ Route::get('/login', [AuthController::class, 'showLogin'])->name('login');
 Route::post('/login', [AuthController::class, 'login'])->name('login.post');
 Route::post('/logout', [AuthController::class, 'logout'])->name('logout')->middleware('auth');
 
-// SMS Forgot Password Routes (Employee & Admin)
-Route::post('/forgot-password/sms/send', [AuthController::class, 'sendSmsOtp'])->name('password.sms.send');
-Route::post('/forgot-password/sms/reset', [AuthController::class, 'resetPasswordWithSms'])->name('password.sms.reset');
+// Email Forgot & Reset Password Routes (Employee & Admin)
+Route::middleware('guest')->group(function () {
+    Route::get('/forgot-password', [AuthController::class, 'showForgotPassword'])->name('password.request');
+    Route::post('/forgot-password', [AuthController::class, 'sendResetLinkEmail'])->name('password.email');
+    Route::get('/reset-password/{token}', [AuthController::class, 'showResetPassword'])->name('password.reset');
+    Route::post('/reset-password', [AuthController::class, 'resetPassword'])->name('password.update');
+});
 
 // Admin Routes (RBAC Protected — Role 1: Admin / Owner / Manager)
 Route::middleware(['auth', 'role:admin'])->prefix('admin')->name('admin.')->group(function () {
