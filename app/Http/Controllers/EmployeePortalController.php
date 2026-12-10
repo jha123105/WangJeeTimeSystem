@@ -255,6 +255,31 @@ class EmployeePortalController extends Controller
         return back()->with('success', 'Your account password has been updated successfully.');
     }
 
+    public function updatePhoto(Request $request)
+    {
+        $employee = $this->currentEmployee();
+
+        $request->validate([
+            'photo' => ['required', 'image', 'mimes:jpg,jpeg,png,webp', 'max:2048'],
+        ]);
+
+        if (!empty($employee->photo_path) && \Illuminate\Support\Str::startsWith($employee->photo_path, 'employee-photos/')) {
+            \Illuminate\Support\Facades\Storage::disk('public')->delete($employee->photo_path);
+        }
+
+        $path = $request->file('photo')->store('employee-photos', 'public');
+
+        $employee->update([
+            'photo_path' => $path,
+        ]);
+
+        if (\Illuminate\Support\Facades\Schema::hasColumn('users', 'photo_path') && $request->user()) {
+            $request->user()->update(['photo_path' => $path]);
+        }
+
+        return back()->with('success', 'Your profile photo has been updated.');
+    }
+
     private function currentEmployee(): Employee
     {
         $employee = Employee::where('user_id', auth()->id())->first();

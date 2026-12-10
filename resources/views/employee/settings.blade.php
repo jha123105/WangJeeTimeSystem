@@ -28,7 +28,7 @@
     }
 @endphp
 
-<div x-data="employeeSettings()" class="w-full max-w-4xl mx-auto space-y-4 sm:space-y-5">
+<div x-data="employeeSettings({{ \Illuminate\Support\Js::from($photoUrl) }})" class="w-full max-w-4xl mx-auto space-y-5">
 
     <!-- Flash Banners -->
     @if(session('success'))
@@ -49,45 +49,98 @@
         </div>
     @endif
 
-    <div class="grid grid-cols-1 lg:grid-cols-12 gap-4 sm:gap-6">
+    @if($errors->any())
+        <div class="p-3.5 sm:p-4 rounded-2xl bg-alertred text-white shadow-sm space-y-1">
+            <p class="font-bold text-xs uppercase tracking-wider opacity-90">Please fix the following:</p>
+            <ul class="list-disc list-inside text-xs sm:text-sm space-y-0.5">
+                @foreach($errors->all() as $error)
+                    <li>{{ $error }}</li>
+                @endforeach
+            </ul>
+        </div>
+    @endif
+
+    <div class="grid grid-cols-1 lg:grid-cols-12 gap-5 sm:gap-6 items-stretch">
 
         <!-- =============================================================== -->
-        <!-- LEFT COLUMN: READ-ONLY EMPLOYEE PROFILE & ATTENDANCE ID         -->
+        <!-- LEFT COLUMN: EMPLOYEE PROFILE & ATTENDANCE CREDENTIALS          -->
         <!-- =============================================================== -->
-        <div class="lg:col-span-5 bg-white rounded-2xl shadow-sm border border-gray-200 p-4 sm:p-6 flex flex-col justify-between space-y-5">
-            <div class="space-y-4">
-                <div class="flex items-center gap-3.5 border-b border-gray-100 pb-4">
-                    <div class="relative w-14 h-14 rounded-2xl bg-forest text-white flex items-center justify-center font-extrabold text-lg shrink-0 overflow-hidden border border-gray-200 shadow-2xs">
-                        <span>{{ $initials }}</span>
-                        @if($photoUrl)
+        <div class="lg:col-span-5 bg-white rounded-2xl shadow-sm border border-gray-200 flex flex-col justify-between overflow-hidden">
+            <div class="p-5 sm:p-6 space-y-5">
+                <!-- Interactive Avatar & Identity Header -->
+                <div class="sm:min-h-[64px] flex items-center gap-4 pb-5 border-b border-gray-100">
+                    <form x-ref="photoForm" method="POST" action="{{ route('employee.photo.update') }}" enctype="multipart/form-data" class="hidden">
+                        @csrf
+                        <input
+                            x-ref="photoInput"
+                            type="file"
+                            name="photo"
+                            accept="image/jpeg,image/png,image/webp"
+                            @change="uploadPhoto($event)"
+                        >
+                    </form>
+
+                    <button
+                        type="button"
+                        @click="$refs.photoInput.click()"
+                        :disabled="uploadingPhoto"
+                        title="Change profile photo"
+                        class="group relative w-16 h-16 rounded-2xl bg-forest text-white font-extrabold text-lg flex items-center justify-center shrink-0 border border-gray-200 shadow-2xs cursor-pointer focus:outline-none focus:ring-2 focus:ring-forest/40 disabled:opacity-70"
+                    >
+                        <div class="w-full h-full rounded-2xl overflow-hidden flex items-center justify-center relative">
+                            <span>{{ $initials }}</span>
                             <img
-                                src="{{ $photoUrl }}"
+                                x-show="previewUrl"
+                                x-cloak
+                                :src="previewUrl"
                                 alt="{{ $empName }}"
-                                onerror="this.remove()"
+                                x-on:error="previewUrl = null"
                                 class="absolute inset-0 w-full h-full object-cover"
                             >
-                        @endif
-                    </div>
+                            <div
+                                :class="uploadingPhoto ? 'opacity-100' : 'opacity-0 group-hover:opacity-100'"
+                                class="absolute inset-0 bg-black/40 transition flex items-center justify-center"
+                            >
+                                <svg x-show="!uploadingPhoto" class="w-5 h-5 text-white" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+                                    <path stroke-linecap="round" stroke-linejoin="round" d="M3 9a2 2 0 012-2h.93a2 2 0 001.664-.89l.812-1.22A2 2 0 0110.07 4h3.86a2 2 0 011.664.89l.812 1.22A2 2 0 0018.07 7H19a2 2 0 012 2v9a2 2 0 01-2 2H5a2 2 0 01-2-2V9z"/>
+                                    <path stroke-linecap="round" stroke-linejoin="round" d="M15 13a3 3 0 11-6 0 3 3 0 016 0z"/>
+                                </svg>
+                                <svg x-show="uploadingPhoto" x-cloak class="w-5 h-5 text-white animate-spin" fill="none" viewBox="0 0 24 24">
+                                    <circle class="opacity-25" cx="12" cy="12" r="10" stroke="currentColor" stroke-width="4"></circle>
+                                    <path class="opacity-75" fill="currentColor" d="M4 12a8 8 0 018-8v4a4 4 0 00-4 4H4z"></path>
+                                </svg>
+                            </div>
+                        </div>
+
+                        <!-- Corner Camera Badge -->
+                        <span class="absolute -bottom-1 -right-1 w-6 h-6 rounded-full bg-white text-charcoal border border-gray-200 shadow-sm flex items-center justify-center group-hover:text-forest transition">
+                            <svg class="w-3.5 h-3.5" fill="none" stroke="currentColor" stroke-width="2.2" viewBox="0 0 24 24">
+                                <path stroke-linecap="round" stroke-linejoin="round" d="M3 9a2 2 0 012-2h.93a2 2 0 001.664-.89l.812-1.22A2 2 0 0110.07 4h3.86a2 2 0 011.664.89l.812 1.22A2 2 0 0018.07 7H19a2 2 0 012 2v9a2 2 0 01-2 2H5a2 2 0 01-2-2V9z"/>
+                                <path stroke-linecap="round" stroke-linejoin="round" d="M15 13a3 3 0 11-6 0 3 3 0 016 0z"/>
+                            </svg>
+                        </span>
+                    </button>
 
                     <div class="min-w-0 flex-1">
-                        <h2 class="text-base font-extrabold text-charcoal truncate leading-snug">
+                        <h2 class="text-base font-bold text-charcoal leading-tight truncate">
                             {{ $empName }}
                         </h2>
-                        <p class="text-xs font-medium text-gray-500 truncate mt-0.5">
+                        <span class="inline-block mt-1 px-2.5 py-0.5 rounded-full bg-forest/10 text-forest text-[11px] font-bold uppercase tracking-wide">
                             {{ $employee->position ?? 'Employee' }}
-                        </p>
+                        </span>
                     </div>
                 </div>
 
-                <div class="space-y-2.5 text-xs">
+                <!-- Read-Only Account & Kiosk Details -->
+                <div class="space-y-3 text-xs">
                     <!-- Login Email -->
                     <div class="p-3 rounded-xl bg-softbg border border-gray-200/90">
                         <span class="block text-[10px] font-bold uppercase tracking-wider text-gray-400">Login Email</span>
                         <span class="block font-semibold text-charcoal mt-0.5 break-all">{{ $user->email }}</span>
                     </div>
 
-                    <!-- QR Code ID & 6-Digit PIN (Hidden by Default + Eye Toggles) -->
-                    <div class="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
+                    <!-- QR Code ID & 6-Digit PIN (Masked + Eye Toggles) -->
+                    <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
                         <!-- QR Code ID -->
                         <div class="p-3 rounded-xl bg-softbg border border-gray-200/90 min-w-0">
                             <span class="block text-[10px] font-bold uppercase tracking-wider text-gray-400">QR Code ID</span>
@@ -101,7 +154,6 @@
                                         type="button"
                                         @click="showQr = !showQr"
                                         :aria-label="showQr ? 'Hide QR code' : 'Show QR code'"
-                                        :title="showQr ? 'Hide QR code' : 'Show QR code'"
                                         class="p-1 -mr-1 rounded-md text-gray-400 hover:text-charcoal hover:bg-gray-200/70 transition cursor-pointer shrink-0"
                                     >
                                         <svg x-show="!showQr" class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
@@ -131,7 +183,6 @@
                                         type="button"
                                         @click="showPin = !showPin"
                                         :aria-label="showPin ? 'Hide PIN' : 'Show PIN'"
-                                        :title="showPin ? 'Hide PIN' : 'Show PIN'"
                                         class="p-1 -mr-1 rounded-md text-forest/75 hover:text-forest hover:bg-forest/10 transition cursor-pointer shrink-0"
                                     >
                                         <svg x-show="!showPin" class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
@@ -160,119 +211,143 @@
                 </div>
             </div>
 
-            <p class="text-[11px] text-gray-400 leading-relaxed pt-3 border-t border-gray-100">
-                Need to update your name, email, or lost QR ID card? Please contact an <strong>Admin (Owner/Manager)</strong>.
-            </p>
+            <div class="px-5 sm:px-6 py-3.5 bg-gray-50 border-t border-gray-200">
+                <p class="text-[11px] text-gray-500 leading-relaxed">
+                    Need to update your name, email, or lost QR ID card? Contact an <strong class="text-charcoal">Admin (Owner/Manager)</strong>.
+                </p>
+            </div>
         </div>
 
         <!-- =============================================================== -->
         <!-- RIGHT COLUMN: CHANGE ACCOUNT PASSWORD FORM                      -->
         <!-- =============================================================== -->
-        <div class="lg:col-span-7 bg-white rounded-2xl shadow-sm border border-gray-200 p-4 sm:p-6 space-y-5">
-            <div class="border-b border-gray-100 pb-4">
-                <h2 class="text-base font-bold text-charcoal">Change Account Password</h2>
-                <p class="text-xs text-gray-500 mt-0.5">
-                    Choose a password of at least 6 characters to keep your portal account secure.
-                </p>
+        <form method="POST" action="{{ route('employee.password.update') }}" class="lg:col-span-7 bg-white rounded-2xl shadow-sm border border-gray-200 flex flex-col justify-between overflow-hidden">
+            @csrf
+
+            <div class="p-5 sm:p-6 space-y-5">
+                <!-- Password Card Header (Matched Height) -->
+                <div class="sm:min-h-[64px] flex items-center justify-between gap-3 pb-5 border-b border-gray-100">
+                    <div>
+                        <h2 class="text-base font-bold text-charcoal leading-tight">Change Account Password</h2>
+                        <p class="text-xs text-gray-500 mt-1">
+                            Minimum 6 characters to keep your portal account secure.
+                        </p>
+                    </div>
+                </div>
+
+                <!-- Password Inputs with Inside Eye Toggles -->
+                <div class="space-y-4">
+                    <!-- Current Password -->
+                    <div>
+                        <label for="current_password" class="block text-xs font-semibold text-charcoal mb-1.5">
+                            Current Password
+                        </label>
+                        <div class="relative">
+                            <input
+                                id="current_password"
+                                :type="showCurrent ? 'text' : 'password'"
+                                name="current_password"
+                                required
+                                autocomplete="current-password"
+                                placeholder="Enter current password"
+                                class="w-full px-3.5 py-2.5 pr-10 bg-softbg border border-gray-300 rounded-xl text-sm text-charcoal focus:bg-white focus:outline-none focus:border-forest focus:ring-2 focus:ring-forest/20 transition"
+                            >
+                            <button
+                                type="button"
+                                @click="showCurrent = !showCurrent"
+                                :aria-label="showCurrent ? 'Hide current password' : 'Show current password'"
+                                class="absolute inset-y-0 right-0 px-3 flex items-center text-gray-400 hover:text-charcoal transition cursor-pointer"
+                            >
+                                <svg x-show="!showCurrent" class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+                                    <path stroke-linecap="round" stroke-linejoin="round" d="M15 12a3 3 0 11-6 0 3 3 0 016 0z"/>
+                                    <path stroke-linecap="round" stroke-linejoin="round" d="M2.458 12C3.732 7.943 7.523 5 12 5c4.478 0 8.268 2.943 9.542 7-1.274 4.057-5.064 7-9.542 7-4.477 0-8.268-2.943-9.542-7z"/>
+                                </svg>
+                                <svg x-show="showCurrent" x-cloak class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+                                    <path stroke-linecap="round" stroke-linejoin="round" d="M13.875 18.825A10.05 10.05 0 0112 19c-4.478 0-8.268-2.943-9.543-7a9.97 9.97 0 011.563-3.029m5.858.908a3 3 0 114.243 4.243M9.878 9.878l4.242 4.242M9.88 9.88l-3.29-3.29m7.532 7.532l3.29 3.29M3 3l3.59 3.59m0 0A9.953 9.953 0 0112 5c4.478 0 8.268 2.943 9.543 7a10.025 10.025 0 01-4.132 5.411m0 0L21 21"/>
+                                </svg>
+                            </button>
+                        </div>
+                    </div>
+
+                    <div class="grid grid-cols-1 sm:grid-cols-2 gap-4">
+                        <!-- New Password -->
+                        <div>
+                            <label for="password" class="block text-xs font-semibold text-charcoal mb-1.5">
+                                New Password
+                            </label>
+                            <div class="relative">
+                                <input
+                                    id="password"
+                                    :type="showNew ? 'text' : 'password'"
+                                    name="password"
+                                    required
+                                    minlength="6"
+                                    autocomplete="new-password"
+                                    placeholder="Min. 6 characters"
+                                    class="w-full px-3.5 py-2.5 pr-10 bg-softbg border border-gray-300 rounded-xl text-sm text-charcoal focus:bg-white focus:outline-none focus:border-forest focus:ring-2 focus:ring-forest/20 transition"
+                                >
+                                <button
+                                    type="button"
+                                    @click="showNew = !showNew"
+                                    :aria-label="showNew ? 'Hide new password' : 'Show new password'"
+                                    class="absolute inset-y-0 right-0 px-3 flex items-center text-gray-400 hover:text-charcoal transition cursor-pointer"
+                                >
+                                    <svg x-show="!showNew" class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+                                        <path stroke-linecap="round" stroke-linejoin="round" d="M15 12a3 3 0 11-6 0 3 3 0 016 0z"/>
+                                        <path stroke-linecap="round" stroke-linejoin="round" d="M2.458 12C3.732 7.943 7.523 5 12 5c4.478 0 8.268 2.943 9.542 7-1.274 4.057-5.064 7-9.542 7-4.477 0-8.268-2.943-9.542-7z"/>
+                                    </svg>
+                                    <svg x-show="showNew" x-cloak class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+                                        <path stroke-linecap="round" stroke-linejoin="round" d="M13.875 18.825A10.05 10.05 0 0112 19c-4.478 0-8.268-2.943-9.543-7a9.97 9.97 0 011.563-3.029m5.858.908a3 3 0 114.243 4.243M9.878 9.878l4.242 4.242M9.88 9.88l-3.29-3.29m7.532 7.532l3.29 3.29M3 3l3.59 3.59m0 0A9.953 9.953 0 0112 5c4.478 0 8.268 2.943 9.543 7a10.025 10.025 0 01-4.132 5.411m0 0L21 21"/>
+                                    </svg>
+                                </button>
+                            </div>
+                        </div>
+
+                        <!-- Confirm New Password -->
+                        <div>
+                            <label for="password_confirmation" class="block text-xs font-semibold text-charcoal mb-1.5">
+                                Confirm New Password
+                            </label>
+                            <div class="relative">
+                                <input
+                                    id="password_confirmation"
+                                    :type="showConfirm ? 'text' : 'password'"
+                                    name="password_confirmation"
+                                    required
+                                    minlength="6"
+                                    autocomplete="new-password"
+                                    placeholder="Re-enter password"
+                                    class="w-full px-3.5 py-2.5 pr-10 bg-softbg border border-gray-300 rounded-xl text-sm text-charcoal focus:bg-white focus:outline-none focus:border-forest focus:ring-2 focus:ring-forest/20 transition"
+                                >
+                                <button
+                                    type="button"
+                                    @click="showConfirm = !showConfirm"
+                                    :aria-label="showConfirm ? 'Hide confirm password' : 'Show confirm password'"
+                                    class="absolute inset-y-0 right-0 px-3 flex items-center text-gray-400 hover:text-charcoal transition cursor-pointer"
+                                >
+                                    <svg x-show="!showConfirm" class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+                                        <path stroke-linecap="round" stroke-linejoin="round" d="M15 12a3 3 0 11-6 0 3 3 0 016 0z"/>
+                                        <path stroke-linecap="round" stroke-linejoin="round" d="M2.458 12C3.732 7.943 7.523 5 12 5c4.478 0 8.268 2.943 9.542 7-1.274 4.057-5.064 7-9.542 7-4.477 0-8.268-2.943-9.542-7z"/>
+                                    </svg>
+                                    <svg x-show="showConfirm" x-cloak class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+                                        <path stroke-linecap="round" stroke-linejoin="round" d="M13.875 18.825A10.05 10.05 0 0112 19c-4.478 0-8.268-2.943-9.543-7a9.97 9.97 0 011.563-3.029m5.858.908a3 3 0 114.243 4.243M9.878 9.878l4.242 4.242M9.88 9.88l-3.29-3.29m7.532 7.532l3.29 3.29M3 3l3.59 3.59m0 0A9.953 9.953 0 0112 5c4.478 0 8.268 2.943 9.543 7a10.025 10.025 0 01-4.132 5.411m0 0L21 21"/>
+                                    </svg>
+                                </button>
+                            </div>
+                        </div>
+                    </div>
+                </div>
             </div>
 
-            @if($errors->any())
-                <div class="p-3.5 rounded-xl bg-alertred/10 border border-alertred/30 text-alertred text-xs font-semibold">
-                    <ul class="list-disc list-inside space-y-0.5">
-                        @foreach($errors->all() as $error)
-                            <li>{{ $error }}</li>
-                        @endforeach
-                    </ul>
-                </div>
-            @endif
-
-            <form method="POST" action="{{ route('employee.password.update') }}" class="space-y-4">
-                @csrf
-
-                <!-- Current Password -->
-                <div>
-                    <label for="current_password" class="block text-xs font-bold text-charcoal mb-1.5">
-                        Current Password *
-                    </label>
-                    <div class="relative">
-                        <input
-                            id="current_password"
-                            :type="showCurrent ? 'text' : 'password'"
-                            name="current_password"
-                            required
-                            autocomplete="current-password"
-                            placeholder="Enter your current password"
-                            class="w-full px-3.5 py-2.5 pr-16 bg-softbg border border-gray-300 rounded-xl text-sm text-charcoal focus:bg-white focus:outline-none focus:border-forest focus:ring-2 focus:ring-forest/20 transition"
-                        >
-                        <button
-                            type="button"
-                            @click="showCurrent = !showCurrent"
-                            class="absolute right-3.5 top-1/2 -translate-y-1/2 text-xs font-semibold text-gray-500 hover:text-charcoal cursor-pointer"
-                            x-text="showCurrent ? 'Hide' : 'Show'"
-                        ></button>
-                    </div>
-                </div>
-
-                <!-- New Password -->
-                <div>
-                    <label for="password" class="block text-xs font-bold text-charcoal mb-1.5">
-                        New Password *
-                    </label>
-                    <div class="relative">
-                        <input
-                            id="password"
-                            :type="showNew ? 'text' : 'password'"
-                            name="password"
-                            required
-                            minlength="6"
-                            autocomplete="new-password"
-                            placeholder="Minimum 6 characters"
-                            class="w-full px-3.5 py-2.5 pr-16 bg-softbg border border-gray-300 rounded-xl text-sm text-charcoal focus:bg-white focus:outline-none focus:border-forest focus:ring-2 focus:ring-forest/20 transition"
-                        >
-                        <button
-                            type="button"
-                            @click="showNew = !showNew"
-                            class="absolute right-3.5 top-1/2 -translate-y-1/2 text-xs font-semibold text-gray-500 hover:text-charcoal cursor-pointer"
-                            x-text="showNew ? 'Hide' : 'Show'"
-                        ></button>
-                    </div>
-                </div>
-
-                <!-- Confirm New Password -->
-                <div>
-                    <label for="password_confirmation" class="block text-xs font-bold text-charcoal mb-1.5">
-                        Confirm New Password *
-                    </label>
-                    <div class="relative">
-                        <input
-                            id="password_confirmation"
-                            :type="showConfirm ? 'text' : 'password'"
-                            name="password_confirmation"
-                            required
-                            minlength="6"
-                            autocomplete="new-password"
-                            placeholder="Re-enter your new password"
-                            class="w-full px-3.5 py-2.5 pr-16 bg-softbg border border-gray-300 rounded-xl text-sm text-charcoal focus:bg-white focus:outline-none focus:border-forest focus:ring-2 focus:ring-forest/20 transition"
-                        >
-                        <button
-                            type="button"
-                            @click="showConfirm = !showConfirm"
-                            class="absolute right-3.5 top-1/2 -translate-y-1/2 text-xs font-semibold text-gray-500 hover:text-charcoal cursor-pointer"
-                            x-text="showConfirm ? 'Hide' : 'Show'"
-                        ></button>
-                    </div>
-                </div>
-
-                <div class="pt-2 flex justify-end">
-                    <button
-                        type="submit"
-                        class="w-full sm:w-auto px-6 py-2.5 bg-forest hover:bg-forest-dark text-white text-xs sm:text-sm font-bold rounded-xl shadow-sm transition cursor-pointer"
-                    >
-                        Save New Password
-                    </button>
-                </div>
-            </form>
-        </div>
+            <div class="px-5 sm:px-6 py-4 bg-gray-50 border-t border-gray-200 flex justify-end">
+                <button
+                    type="submit"
+                    class="w-full sm:w-auto px-6 py-2.5 bg-forest hover:bg-forest-dark text-white text-xs sm:text-sm font-semibold rounded-xl shadow-xs transition cursor-pointer"
+                >
+                    Save New Password
+                </button>
+            </div>
+        </form>
 
     </div>
 
@@ -283,13 +358,22 @@
 </style>
 
 <script>
-    function employeeSettings() {
+    function employeeSettings(initialPhoto = null) {
         return {
+            previewUrl: initialPhoto,
+            uploadingPhoto: false,
             showQr: false,
             showPin: false,
             showCurrent: false,
             showNew: false,
             showConfirm: false,
+            uploadPhoto(event) {
+                const file = event.target.files[0];
+                if (!file) return;
+                this.previewUrl = URL.createObjectURL(file);
+                this.uploadingPhoto = true;
+                this.$refs.photoForm.submit();
+            }
         };
     }
 </script>

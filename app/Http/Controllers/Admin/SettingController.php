@@ -12,6 +12,7 @@ use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\File;
 use Illuminate\Support\Facades\Hash;
 use Illuminate\Support\Facades\Schema;
+use Illuminate\Support\Facades\Storage;
 use Illuminate\Validation\Rule;
 
 class SettingController extends Controller
@@ -206,15 +207,33 @@ class SettingController extends Controller
     {
         $user = Auth::user();
 
-        $validated =$request->validate([
-            'name'  => 'required|string|max:120',
-            'email' => ['required', 'email', 'max:150', Rule::unique('users', 'email')->ignore($user->id)],
+        $validated = $request->validate([
+            'name'         => 'required|string|max:120',
+            'email'        => ['required', 'email', 'max:150', Rule::unique('users', 'email')->ignore($user->id)],
+            'photo'        => 'nullable|image|mimes:jpg,jpeg,png,webp|max:2048',
+            'remove_photo' => 'nullable|boolean',
         ]);
 
-        $user->update([
+        $updates = [
             'name'  => trim($validated['name']),
             'email' => strtolower(trim($validated['email'])),
-        ]);
+        ];
+
+        if (Schema::hasColumn('users', 'photo_path')) {
+            if ($request->boolean('remove_photo') && !empty($user->photo_path)) {
+                Storage::disk('public')->delete($user->photo_path);
+                $updates['photo_path'] = null;
+            }
+
+            if ($request->hasFile('photo')) {
+                if (!empty($user->photo_path)) {
+                    Storage::disk('public')->delete($user->photo_path);
+                }
+                $updates['photo_path'] = $request->file('photo')->store('avatars/admins', 'public');
+            }
+        }
+
+        $user->update($updates);
 
         return back()
             ->with('active_tab', 'profile')

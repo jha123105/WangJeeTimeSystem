@@ -143,7 +143,7 @@
         <form method="POST" action="{{ route('admin.settings.general') }}" class="space-y-6">
             @csrf
 
-            <div class="grid grid-cols-1 lg:grid-cols-2 gap-6">
+            <div class="grid grid-cols-1 lg:grid-cols-2 gap-6 items-stretch">
 
                 <!-- Left Card: Organization & Regional Time -->
                 <div class="bg-white rounded-2xl shadow-sm border border-gray-200 p-5 sm:p-6 flex flex-col justify-between space-y-5">
@@ -278,23 +278,109 @@
     <!-- =================================================================== -->
     <!-- TAB 2: MY ACCOUNT & SECURITY                                        -->
     <!-- =================================================================== -->
-    <div x-show="tab === 'profile'" x-cloak class="grid grid-cols-1 lg:grid-cols-2 gap-6">
+    <div x-show="tab === 'profile'" x-cloak class="grid grid-cols-1 lg:grid-cols-2 gap-6 items-stretch">
 
         <!-- Profile Details Card -->
-        <form method="POST" action="{{ route('admin.settings.profile') }}" class="bg-white rounded-2xl shadow-sm border border-gray-200 flex flex-col justify-between overflow-hidden">
+        @php
+            $authAdmin    = auth()->user();
+            $adminName    = $authAdmin->name ?? 'Admin';
+            $adminParts   = preg_split('/\s+/', trim((string) $adminName)) ?: [];
+            $adminInitial = strtoupper(
+                mb_substr($adminParts[0] ?? 'A', 0, 1) .
+                (count($adminParts) > 1 ? mb_substr(end($adminParts), 0, 1) : '')
+            );
+            $adminPhotoUrl = $authAdmin->photo_url;
+        @endphp
+        <form
+            method="POST"
+            action="{{ route('admin.settings.profile') }}"
+            enctype="multipart/form-data"
+            x-data="{
+                initialPhoto: {{ \Illuminate\Support\Js::from($adminPhotoUrl) }},
+                previewUrl: {{ \Illuminate\Support\Js::from($adminPhotoUrl) }},
+                hasNewFile: false,
+                onFileChange(event) {
+                    const file = event.target.files[0];
+                    if (!file) return;
+                    this.previewUrl = URL.createObjectURL(file);
+                    this.hasNewFile = true;
+                },
+                undoPhoto() {
+                    this.$refs.photoInput.value = '';
+                    this.previewUrl = this.initialPhoto;
+                    this.hasNewFile = false;
+                }
+            }"
+            class="bg-white rounded-2xl shadow-sm border border-gray-200 flex flex-col justify-between overflow-hidden"
+        >
+            @csrf
+
             <div class="p-5 sm:p-6 space-y-5">
-                <div class="flex items-center gap-3.5 pb-4 border-b border-gray-100">
-                    <div class="w-11 h-11 rounded-full bg-forest text-white font-extrabold text-sm flex items-center justify-center shrink-0">
-                        {{ strtoupper(substr(auth()->user()->name ?? 'A', 0, 2)) }}
-                    </div>
-                    <div class="min-w-0">
-                        <h3 class="text-sm font-bold text-charcoal truncate">{{ auth()->user()->name }}</h3>
-                        <span class="inline-block mt-0.5 px-2.5 py-0.5 rounded-full bg-problue/10 text-problue text-[11px] font-bold uppercase">
-                            Admin — Owner / Manager
+                <!-- Interactive Avatar & Identity Header -->
+                <div class="sm:min-h-[64px] flex items-center gap-4 pb-5 border-b border-gray-100">
+                    <input
+                        x-ref="photoInput"
+                        type="file"
+                        name="photo"
+                        accept="image/jpeg,image/png,image/webp"
+                        @change="onFileChange($event)"
+                        class="hidden"
+                    >
+
+                    <button
+                        type="button"
+                        @click="$refs.photoInput.click()"
+                        title="Change profile photo"
+                        class="group relative w-16 h-16 rounded-2xl bg-forest text-white font-extrabold text-lg flex items-center justify-center shrink-0 border border-gray-200 shadow-2xs cursor-pointer focus:outline-none focus:ring-2 focus:ring-problue/40"
+                    >
+                        <div class="w-full h-full rounded-2xl overflow-hidden flex items-center justify-center relative">
+                            <span>{{ $adminInitial }}</span>
+                            <img
+                                x-show="previewUrl"
+                                x-cloak
+                                :src="previewUrl"
+                                alt="{{ $adminName }}"
+                                x-on:error="previewUrl = null"
+                                class="absolute inset-0 w-full h-full object-cover"
+                            >
+                            <div class="absolute inset-0 bg-black/40 opacity-0 group-hover:opacity-100 transition flex items-center justify-center">
+                                <svg class="w-5 h-5 text-white" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+                                    <path stroke-linecap="round" stroke-linejoin="round" d="M3 9a2 2 0 012-2h.93a2 2 0 001.664-.89l.812-1.22A2 2 0 0110.07 4h3.86a2 2 0 011.664.89l.812 1.22A2 2 0 0018.07 7H19a2 2 0 012 2v9a2 2 0 01-2 2H5a2 2 0 01-2-2V9z"/>
+                                    <path stroke-linecap="round" stroke-linejoin="round" d="M15 13a3 3 0 11-6 0 3 3 0 016 0z"/>
+                                </svg>
+                            </div>
+                        </div>
+
+                        <!-- Corner Camera Badge -->
+                        <span class="absolute -bottom-1 -right-1 w-6 h-6 rounded-full bg-white text-charcoal border border-gray-200 shadow-sm flex items-center justify-center group-hover:text-problue transition">
+                            <svg class="w-3.5 h-3.5" fill="none" stroke="currentColor" stroke-width="2.2" viewBox="0 0 24 24">
+                                <path stroke-linecap="round" stroke-linejoin="round" d="M3 9a2 2 0 012-2h.93a2 2 0 001.664-.89l.812-1.22A2 2 0 0110.07 4h3.86a2 2 0 011.664.89l.812 1.22A2 2 0 0018.07 7H19a2 2 0 012 2v9a2 2 0 01-2 2H5a2 2 0 01-2-2V9z"/>
+                                <path stroke-linecap="round" stroke-linejoin="round" d="M15 13a3 3 0 11-6 0 3 3 0 016 0z"/>
+                            </svg>
                         </span>
+                    </button>
+
+                    <div class="min-w-0 flex-1">
+                        <div class="flex items-center gap-2 min-w-0">
+                            <h3 class="text-base font-bold text-charcoal leading-tight truncate">{{ $adminName }}</h3>
+                            <span class="px-2.5 py-0.5 rounded-full bg-problue/10 text-problue text-[11px] font-bold uppercase tracking-wide shrink-0">
+                                Admin
+                            </span>
+                        </div>
+
+                        <div x-show="hasNewFile" x-cloak class="mt-1">
+                            <button
+                                type="button"
+                                @click="undoPhoto()"
+                                class="text-xs font-semibold text-problue hover:underline cursor-pointer"
+                            >
+                                Undo photo change
+                            </button>
+                        </div>
                     </div>
                 </div>
 
+                <!-- Profile Inputs -->
                 <div class="space-y-4">
                     <div>
                         <label class="block text-xs font-semibold text-charcoal mb-1.5">Full Name</label>
@@ -331,53 +417,109 @@
         </form>
 
         <!-- Change Password Card -->
-        <form method="POST" action="{{ route('admin.settings.password') }}" x-data="{ showPwd: false }" class="bg-white rounded-2xl shadow-sm border border-gray-200 flex flex-col justify-between overflow-hidden">
+        <form
+            method="POST"
+            action="{{ route('admin.settings.password') }}"
+            x-data="{ showCurrent: false, showNew: false, showConfirm: false }"
+            class="bg-white rounded-2xl shadow-sm border border-gray-200 flex flex-col justify-between overflow-hidden"
+        >
+            @csrf
             <div class="p-5 sm:p-6 space-y-5">
-                <div class="flex items-center justify-between gap-2 pb-4 border-b border-gray-100">
+                <!-- Password Card Header (Matched Height) -->
+                <div class="sm:min-h-[64px] flex items-center justify-between gap-3 pb-5 border-b border-gray-100">
                     <div>
-                        <h3 class="text-sm font-bold text-charcoal">Change Password</h3>
-                        <p class="text-xs text-gray-500 mt-0.5">Use at least 6 characters for your admin login.</p>
+                        <h3 class="text-base font-bold text-charcoal leading-tight">Change Password</h3>
+                        <p class="text-xs text-gray-500 mt-1">Minimum 6 characters for your admin login.</p>
                     </div>
-                    <button
-                        type="button"
-                        @click="showPwd = !showPwd"
-                        class="text-xs font-semibold text-problue hover:underline cursor-pointer shrink-0"
-                        x-text="showPwd ? 'Hide' : 'Show'"
-                    ></button>
                 </div>
 
+                <!-- Password Inputs with Inside Eye Toggles -->
                 <div class="space-y-4">
                     <div>
                         <label class="block text-xs font-semibold text-charcoal mb-1.5">Current Password</label>
-                        <input
-                            :type="showPwd ? 'text' : 'password'"
-                            name="current_password"
-                            required
-                            class="w-full px-3.5 py-2.5 bg-softbg border border-gray-300 rounded-xl text-sm text-charcoal focus:outline-none focus:border-problue focus:bg-white transition"
-                        >
+                        <div class="relative">
+                            <input
+                                :type="showCurrent ? 'text' : 'password'"
+                                name="current_password"
+                                required
+                                autocomplete="current-password"
+                                placeholder="Enter current password"
+                                class="w-full px-3.5 py-2.5 pr-10 bg-softbg border border-gray-300 rounded-xl text-sm text-charcoal focus:outline-none focus:border-problue focus:bg-white transition"
+                            >
+                            <button
+                                type="button"
+                                @click="showCurrent = !showCurrent"
+                                :aria-label="showCurrent ? 'Hide current password' : 'Show current password'"
+                                class="absolute inset-y-0 right-0 px-3 flex items-center text-gray-400 hover:text-charcoal transition cursor-pointer"
+                            >
+                                <svg x-show="!showCurrent" class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+                                    <path stroke-linecap="round" stroke-linejoin="round" d="M15 12a3 3 0 11-6 0 3 3 0 016 0z"/>
+                                    <path stroke-linecap="round" stroke-linejoin="round" d="M2.458 12C3.732 7.943 7.523 5 12 5c4.478 0 8.268 2.943 9.542 7-1.274 4.057-5.064 7-9.542 7-4.477 0-8.268-2.943-9.542-7z"/>
+                                </svg>
+                                <svg x-show="showCurrent" x-cloak class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+                                    <path stroke-linecap="round" stroke-linejoin="round" d="M13.875 18.825A10.05 10.05 0 0112 19c-4.478 0-8.268-2.943-9.543-7a9.97 9.97 0 011.563-3.029m5.858.908a3 3 0 114.243 4.243M9.878 9.878l4.242 4.242M9.88 9.88l-3.29-3.29m7.532 7.532l3.29 3.29M3 3l3.59 3.59m0 0A9.953 9.953 0 0112 5c4.478 0 8.268 2.943 9.543 7a10.025 10.025 0 01-4.132 5.411m0 0L21 21"/>
+                                </svg>
+                            </button>
+                        </div>
                     </div>
 
-                    <div class="grid grid-cols-1 sm:grid-cols-2 gap-3.5">
+                    <div class="grid grid-cols-1 sm:grid-cols-2 gap-4">
                         <div>
                             <label class="block text-xs font-semibold text-charcoal mb-1.5">New Password</label>
-                            <input
-                                :type="showPwd ? 'text' : 'password'"
-                                name="password"
-                                required
-                                minlength="6"
-                                class="w-full px-3.5 py-2.5 bg-softbg border border-gray-300 rounded-xl text-sm text-charcoal focus:outline-none focus:border-problue focus:bg-white transition"
-                            >
+                            <div class="relative">
+                                <input
+                                    :type="showNew ? 'text' : 'password'"
+                                    name="password"
+                                    required
+                                    minlength="6"
+                                    autocomplete="new-password"
+                                    placeholder="Min. 6 characters"
+                                    class="w-full px-3.5 py-2.5 pr-10 bg-softbg border border-gray-300 rounded-xl text-sm text-charcoal focus:outline-none focus:border-problue focus:bg-white transition"
+                                >
+                                <button
+                                    type="button"
+                                    @click="showNew = !showNew"
+                                    :aria-label="showNew ? 'Hide new password' : 'Show new password'"
+                                    class="absolute inset-y-0 right-0 px-3 flex items-center text-gray-400 hover:text-charcoal transition cursor-pointer"
+                                >
+                                    <svg x-show="!showNew" class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+                                        <path stroke-linecap="round" stroke-linejoin="round" d="M15 12a3 3 0 11-6 0 3 3 0 016 0z"/>
+                                        <path stroke-linecap="round" stroke-linejoin="round" d="M2.458 12C3.732 7.943 7.523 5 12 5c4.478 0 8.268 2.943 9.542 7-1.274 4.057-5.064 7-9.542 7-4.477 0-8.268-2.943-9.542-7z"/>
+                                    </svg>
+                                    <svg x-show="showNew" x-cloak class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+                                        <path stroke-linecap="round" stroke-linejoin="round" d="M13.875 18.825A10.05 10.05 0 0112 19c-4.478 0-8.268-2.943-9.543-7a9.97 9.97 0 011.563-3.029m5.858.908a3 3 0 114.243 4.243M9.878 9.878l4.242 4.242M9.88 9.88l-3.29-3.29m7.532 7.532l3.29 3.29M3 3l3.59 3.59m0 0A9.953 9.953 0 0112 5c4.478 0 8.268 2.943 9.543 7a10.025 10.025 0 01-4.132 5.411m0 0L21 21"/>
+                                    </svg>
+                                </button>
+                            </div>
                         </div>
 
                         <div>
                             <label class="block text-xs font-semibold text-charcoal mb-1.5">Confirm New Password</label>
-                            <input
-                                :type="showPwd ? 'text' : 'password'"
-                                name="password_confirmation"
-                                required
-                                minlength="6"
-                                class="w-full px-3.5 py-2.5 bg-softbg border border-gray-300 rounded-xl text-sm text-charcoal focus:outline-none focus:border-problue focus:bg-white transition"
-                            >
+                            <div class="relative">
+                                <input
+                                    :type="showConfirm ? 'text' : 'password'"
+                                    name="password_confirmation"
+                                    required
+                                    minlength="6"
+                                    autocomplete="new-password"
+                                    placeholder="Re-enter password"
+                                    class="w-full px-3.5 py-2.5 pr-10 bg-softbg border border-gray-300 rounded-xl text-sm text-charcoal focus:outline-none focus:border-problue focus:bg-white transition"
+                                >
+                                <button
+                                    type="button"
+                                    @click="showConfirm = !showConfirm"
+                                    :aria-label="showConfirm ? 'Hide confirm password' : 'Show confirm password'"
+                                    class="absolute inset-y-0 right-0 px-3 flex items-center text-gray-400 hover:text-charcoal transition cursor-pointer"
+                                >
+                                    <svg x-show="!showConfirm" class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+                                        <path stroke-linecap="round" stroke-linejoin="round" d="M15 12a3 3 0 11-6 0 3 3 0 016 0z"/>
+                                        <path stroke-linecap="round" stroke-linejoin="round" d="M2.458 12C3.732 7.943 7.523 5 12 5c4.478 0 8.268 2.943 9.542 7-1.274 4.057-5.064 7-9.542 7-4.477 0-8.268-2.943-9.542-7z"/>
+                                    </svg>
+                                    <svg x-show="showConfirm" x-cloak class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+                                        <path stroke-linecap="round" stroke-linejoin="round" d="M13.875 18.825A10.05 10.05 0 0112 19c-4.478 0-8.268-2.943-9.543-7a9.97 9.97 0 011.563-3.029m5.858.908a3 3 0 114.243 4.243M9.878 9.878l4.242 4.242M9.88 9.88l-3.29-3.29m7.532 7.532l3.29 3.29M3 3l3.59 3.59m0 0A9.953 9.953 0 0112 5c4.478 0 8.268 2.943 9.543 7a10.025 10.025 0 01-4.132 5.411m0 0L21 21"/>
+                                    </svg>
+                                </button>
+                            </div>
                         </div>
                     </div>
                 </div>
@@ -423,8 +565,11 @@
                 @foreach($admins as $adm)
                     <div class="p-4 flex items-center justify-between gap-3">
                         <div class="flex items-center gap-3 min-w-0">
-                            <div class="w-9 h-9 rounded-full bg-problue/10 text-problue font-bold text-xs flex items-center justify-center shrink-0">
-                                {{ strtoupper(substr($adm->name, 0, 2)) }}
+                            <div class="relative w-9 h-9 rounded-full bg-problue/10 text-problue font-bold text-xs flex items-center justify-center shrink-0 overflow-hidden border border-gray-200">
+                                <span>{{ strtoupper(substr($adm->name, 0, 2)) }}</span>
+                                @if($adm->photo_url)
+                                    <img src="{{ $adm->photo_url }}" alt="{{ $adm->name }}" onerror="this.remove()" class="absolute inset-0 w-full h-full object-cover">
+                                @endif
                             </div>
                             <div class="min-w-0">
                                 <p class="font-bold text-sm text-charcoal truncate">
@@ -461,7 +606,7 @@
                         <tr class="bg-gray-50 border-b border-gray-200 text-xs uppercase tracking-wider text-charcoal font-bold">
                             <th class="px-5 py-3.5">Admin Name</th>
                             <th class="px-5 py-3.5">Login Email</th>
-                            <th class="px-5 py-3.5">Role</th>
+                            <th class="px-5 py-3.5 text-center">Role</th>
                             <th class="px-5 py-3.5 text-right">Actions</th>
                         </tr>
                     </thead>
@@ -470,8 +615,11 @@
                             <tr class="hover:bg-softbg/60 transition">
                                 <td class="px-5 py-3.5 font-bold">
                                     <div class="flex items-center gap-3">
-                                        <div class="w-8 h-8 rounded-full bg-problue/10 text-problue font-bold text-xs flex items-center justify-center shrink-0">
-                                            {{ strtoupper(substr($adm->name, 0, 2)) }}
+                                        <div class="relative w-8 h-8 rounded-full bg-problue/10 text-problue font-bold text-xs flex items-center justify-center shrink-0 overflow-hidden border border-gray-200">
+                                            <span>{{ strtoupper(substr($adm->name, 0, 2)) }}</span>
+                                            @if($adm->photo_url)
+                                                <img src="{{ $adm->photo_url }}" alt="{{ $adm->name }}" onerror="this.remove()" class="absolute inset-0 w-full h-full object-cover">
+                                            @endif
                                         </div>
                                         <span>{{ $adm->name }}</span>
                                         @if($adm->id === auth()->id())
@@ -480,7 +628,7 @@
                                     </div>
                                 </td>
                                 <td class="px-5 py-3.5 text-gray-600">{{ $adm->email }}</td>
-                                <td class="px-5 py-3.5">
+                                <td class="px-5 py-3.5 text-center">
                                     <span class="px-2.5 py-0.5 rounded-full bg-problue/10 text-problue text-xs font-bold uppercase">Admin</span>
                                 </td>
                                 <td class="px-5 py-3.5 whitespace-nowrap text-right">
@@ -510,7 +658,7 @@
             </div>
         </div>
 
-        <!-- Archived Admins Card (Shown whenever archived admin accounts exist) -->
+        <!-- Archived Admins Card -->
         @if($archivedAdmins->isNotEmpty())
             <div class="bg-white rounded-2xl shadow-sm border border-gray-200 overflow-hidden">
                 <div class="p-5 sm:p-6 border-b border-gray-200 flex items-center justify-between gap-3">
@@ -611,7 +759,7 @@
     <div x-show="tab === 'backup'" x-cloak class="space-y-6">
 
         <!-- Top Action Cards -->
-        <div class="grid grid-cols-1 lg:grid-cols-2 gap-6">
+        <div class="grid grid-cols-1 lg:grid-cols-2 gap-6 items-stretch">
             <!-- Create Snapshot Card -->
             <div class="bg-white rounded-2xl shadow-sm border border-gray-200 p-5 sm:p-6 flex flex-col justify-between gap-4">
                 <div class="space-y-2">
@@ -846,7 +994,7 @@
         x-show="addAdminModal.open"
         x-cloak
         @keydown.escape.window="addAdminModal.open = false"
-        class="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/50 backdrop-blur-xs"
+        class="fixed inset-0 !mt-0 z-50 flex items-center justify-center p-4 bg-black/50 backdrop-blur-xs"
     >
         <div @click.outside="addAdminModal.open = false" class="bg-white rounded-2xl shadow-xl border border-gray-200 w-full max-w-md overflow-hidden">
             <div class="px-5 py-4 border-b border-gray-200 flex items-center justify-between">
@@ -858,24 +1006,56 @@
                 </button>
             </div>
 
-            <form method="POST" action="{{ $storeAdminUrl }}" class="p-5 space-y-4">
+            <form method="POST" action="{{ $storeAdminUrl }}" x-data="{ showPwd: false, showConfirm: false }" class="p-5 space-y-4">
                 @csrf
                 <div>
-                    <label class="block text-xs font-semibold text-charcoal mb-1">Full Name</label>
-                    <input type="text" name="name" required class="w-full px-3.5 py-2 bg-softbg border border-gray-300 rounded-xl text-sm text-charcoal">
+                    <label class="block text-xs font-semibold text-charcoal mb-1.5">Full Name</label>
+                    <input type="text" name="name" required class="w-full px-3.5 py-2.5 bg-softbg border border-gray-300 rounded-xl text-sm text-charcoal focus:outline-none focus:border-problue focus:bg-white transition">
                 </div>
                 <div>
-                    <label class="block text-xs font-semibold text-charcoal mb-1">Login Email</label>
-                    <input type="email" name="email" required class="w-full px-3.5 py-2 bg-softbg border border-gray-300 rounded-xl text-sm text-charcoal">
+                    <label class="block text-xs font-semibold text-charcoal mb-1.5">Login Email</label>
+                    <input type="email" name="email" required class="w-full px-3.5 py-2.5 bg-softbg border border-gray-300 rounded-xl text-sm text-charcoal focus:outline-none focus:border-problue focus:bg-white transition">
                 </div>
                 <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
                     <div>
-                        <label class="block text-xs font-semibold text-charcoal mb-1">Password</label>
-                        <input type="password" name="password" required minlength="6" class="w-full px-3.5 py-2 bg-softbg border border-gray-300 rounded-xl text-sm text-charcoal">
+                        <label class="block text-xs font-semibold text-charcoal mb-1.5">Password</label>
+                        <div class="relative">
+                            <input :type="showPwd ? 'text' : 'password'" name="password" required minlength="6" class="w-full px-3.5 py-2.5 pr-10 bg-softbg border border-gray-300 rounded-xl text-sm text-charcoal focus:outline-none focus:border-problue focus:bg-white transition">
+                            <button
+                                type="button"
+                                @click="showPwd = !showPwd"
+                                :aria-label="showPwd ? 'Hide password' : 'Show password'"
+                                class="absolute inset-y-0 right-0 px-3 flex items-center text-gray-400 hover:text-charcoal transition cursor-pointer"
+                            >
+                                <svg x-show="!showPwd" class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+                                    <path stroke-linecap="round" stroke-linejoin="round" d="M15 12a3 3 0 11-6 0 3 3 0 016 0z"/>
+                                    <path stroke-linecap="round" stroke-linejoin="round" d="M2.458 12C3.732 7.943 7.523 5 12 5c4.478 0 8.268 2.943 9.542 7-1.274 4.057-5.064 7-9.542 7-4.477 0-8.268-2.943-9.542-7z"/>
+                                </svg>
+                                <svg x-show="showPwd" x-cloak class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+                                    <path stroke-linecap="round" stroke-linejoin="round" d="M13.875 18.825A10.05 10.05 0 0112 19c-4.478 0-8.268-2.943-9.543-7a9.97 9.97 0 011.563-3.029m5.858.908a3 3 0 114.243 4.243M9.878 9.878l4.242 4.242M9.88 9.88l-3.29-3.29m7.532 7.532l3.29 3.29M3 3l3.59 3.59m0 0A9.953 9.953 0 0112 5c4.478 0 8.268 2.943 9.543 7a10.025 10.025 0 01-4.132 5.411m0 0L21 21"/>
+                                </svg>
+                            </button>
+                        </div>
                     </div>
                     <div>
-                        <label class="block text-xs font-semibold text-charcoal mb-1">Confirm Password</label>
-                        <input type="password" name="password_confirmation" required minlength="6" class="w-full px-3.5 py-2 bg-softbg border border-gray-300 rounded-xl text-sm text-charcoal">
+                        <label class="block text-xs font-semibold text-charcoal mb-1.5">Confirm Password</label>
+                        <div class="relative">
+                            <input :type="showConfirm ? 'text' : 'password'" name="password_confirmation" required minlength="6" class="w-full px-3.5 py-2.5 pr-10 bg-softbg border border-gray-300 rounded-xl text-sm text-charcoal focus:outline-none focus:border-problue focus:bg-white transition">
+                            <button
+                                type="button"
+                                @click="showConfirm = !showConfirm"
+                                :aria-label="showConfirm ? 'Hide confirm password' : 'Show confirm password'"
+                                class="absolute inset-y-0 right-0 px-3 flex items-center text-gray-400 hover:text-charcoal transition cursor-pointer"
+                            >
+                                <svg x-show="!showConfirm" class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+                                    <path stroke-linecap="round" stroke-linejoin="round" d="M15 12a3 3 0 11-6 0 3 3 0 016 0z"/>
+                                    <path stroke-linecap="round" stroke-linejoin="round" d="M2.458 12C3.732 7.943 7.523 5 12 5c4.478 0 8.268 2.943 9.542 7-1.274 4.057-5.064 7-9.542 7-4.477 0-8.268-2.943-9.542-7z"/>
+                                </svg>
+                                <svg x-show="showConfirm" x-cloak class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+                                    <path stroke-linecap="round" stroke-linejoin="round" d="M13.875 18.825A10.05 10.05 0 0112 19c-4.478 0-8.268-2.943-9.543-7a9.97 9.97 0 011.563-3.029m5.858.908a3 3 0 114.243 4.243M9.878 9.878l4.242 4.242M9.88 9.88l-3.29-3.29m7.532 7.532l3.29 3.29M3 3l3.59 3.59m0 0A9.953 9.953 0 0112 5c4.478 0 8.268 2.943 9.543 7a10.025 10.025 0 01-4.132 5.411m0 0L21 21"/>
+                                </svg>
+                            </button>
+                        </div>
                     </div>
                 </div>
 
@@ -898,7 +1078,7 @@
         x-show="archiveAdminModal.open"
         x-cloak
         @keydown.escape.window="archiveAdminModal.open = false"
-        class="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/50 backdrop-blur-xs"
+        class="fixed inset-0 !mt-0 z-50 flex items-center justify-center p-4 bg-black/50 backdrop-blur-xs"
     >
         <div @click.outside="archiveAdminModal.open = false" class="bg-white rounded-2xl shadow-xl border border-gray-200 w-full max-w-md overflow-hidden">
             <div class="px-5 py-4 border-b border-gray-200 flex items-center justify-between">
@@ -932,22 +1112,30 @@
                 </div>
 
                 <div>
-                    <div class="flex items-center justify-between mb-1.5">
-                        <label class="block text-xs font-semibold text-charcoal">Confirm With Your Password</label>
+                    <label class="block text-xs font-semibold text-charcoal mb-1.5">Confirm With Your Password</label>
+                    <div class="relative">
+                        <input
+                            :type="archiveAdminModal.showPwd ? 'text' : 'password'"
+                            name="current_password"
+                            required
+                            placeholder="Enter your current admin password"
+                            class="w-full px-3.5 py-2.5 pr-10 bg-softbg border border-gray-300 rounded-xl text-sm text-charcoal focus:outline-none focus:border-problue focus:bg-white transition"
+                        >
                         <button
                             type="button"
                             @click="archiveAdminModal.showPwd = !archiveAdminModal.showPwd"
-                            class="text-[11px] font-semibold text-problue hover:underline cursor-pointer"
-                            x-text="archiveAdminModal.showPwd ? 'Hide' : 'Show'"
-                        ></button>
+                            :aria-label="archiveAdminModal.showPwd ? 'Hide password' : 'Show password'"
+                            class="absolute inset-y-0 right-0 px-3 flex items-center text-gray-400 hover:text-charcoal transition cursor-pointer"
+                        >
+                            <svg x-show="!archiveAdminModal.showPwd" class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+                                <path stroke-linecap="round" stroke-linejoin="round" d="M15 12a3 3 0 11-6 0 3 3 0 016 0z"/>
+                                <path stroke-linecap="round" stroke-linejoin="round" d="M2.458 12C3.732 7.943 7.523 5 12 5c4.478 0 8.268 2.943 9.542 7-1.274 4.057-5.064 7-9.542 7-4.477 0-8.268-2.943-9.542-7z"/>
+                            </svg>
+                            <svg x-show="archiveAdminModal.showPwd" x-cloak class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+                                <path stroke-linecap="round" stroke-linejoin="round" d="M13.875 18.825A10.05 10.05 0 0112 19c-4.478 0-8.268-2.943-9.543-7a9.97 9.97 0 011.563-3.029m5.858.908a3 3 0 114.243 4.243M9.878 9.878l4.242 4.242M9.88 9.88l-3.29-3.29m7.532 7.532l3.29 3.29M3 3l3.59 3.59m0 0A9.953 9.953 0 0112 5c4.478 0 8.268 2.943 9.543 7a10.025 10.025 0 01-4.132 5.411m0 0L21 21"/>
+                            </svg>
+                        </button>
                     </div>
-                    <input
-                        :type="archiveAdminModal.showPwd ? 'text' : 'password'"
-                        name="current_password"
-                        required
-                        placeholder="Enter your current admin password"
-                        class="w-full px-3.5 py-2.5 bg-softbg border border-gray-300 rounded-xl text-sm text-charcoal focus:outline-none focus:border-problue focus:bg-white transition"
-                    >
                 </div>
 
                 <div class="pt-2 flex items-center justify-end gap-2">

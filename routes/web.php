@@ -81,4 +81,5 @@ Route::middleware(['auth', 'role:employee'])->prefix('employee')->name('employee
     Route::get('/attendance', [EmployeePortalController::class, 'attendance'])->name('attendance');
     Route::get('/settings', [EmployeePortalController::class, 'settings'])->name('settings');
     Route::post('/password', [EmployeePortalController::class, 'updatePassword'])->name('password.update');
+    Route::post('/photo', [EmployeePortalController::class, 'updatePhoto'])->name('photo.update');
 });

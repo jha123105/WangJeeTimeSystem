@@ -179,8 +179,11 @@
         <!-- Pinned User Profile & Logout Footer -->
         <div class="p-4 border-t border-gray-200 bg-softbg/40 shrink-0">
             <div class="flex items-center gap-3 mb-3 px-1">
-                <div class="w-9 h-9 rounded-full bg-forest/15 text-forest font-extrabold text-sm flex items-center justify-center shrink-0">
-                    {{ strtoupper(substr(auth()->user()->name, 0, 1)) }}
+                <div class="relative w-9 h-9 rounded-full bg-forest/15 text-forest font-extrabold text-sm flex items-center justify-center shrink-0 overflow-hidden border border-gray-200">
+                    <span>{{ strtoupper(substr(auth()->user()->name, 0, 1)) }}</span>
+                    @if(auth()->user()->photo_url)
+                        <img src="{{ auth()->user()->photo_url }}" alt="{{ auth()->user()->name }}" onerror="this.remove()" class="absolute inset-0 w-full h-full object-cover">
+                    @endif
                 </div>
                 <div class="min-w-0">
                     <p class="text-sm font-bold text-charcoal truncate">{{ auth()->user()->name }}</p>
