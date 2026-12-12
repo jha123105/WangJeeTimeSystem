@@ -1,644 +1,502 @@
-yushie@Samsung:/opt/lampp/htdocs/wangjeetime$ cd /opt/lampp/htdocs/wangjeetime && cat app/Http/Controllers/Admin/DashboardController.php && echo "=== BLADE ===" && cat resources/views/admin/dashboard.blade.php
-<?php
-
-namespace App\Http\Controllers\Admin;
-
-use App\Http\Controllers\Controller;
-use App\Models\Attendance;
-use App\Models\Employee;
-use App\Models\Schedule;
-use Carbon\Carbon;
-
-class DashboardController extends Controller
-{
-    public function index()
-    {
-        $now           = Carbon::now();
-        $today         = $now->toDateString();
-        $todayName     = $now->format('l');
-        $yesterdayObj  = $now->copy()->subDay();
-        $yesterday     = $yesterdayObj->toDateString();
-        $yesterdayName = $yesterdayObj->format('l');
-
-        $weekStart     = $now->copy()->startOfWeek()->toDateString();
-        $weekEnd       = $now->copy()->endOfWeek()->toDateString();
-        $lastWeekStart = $now->copy()->subWeek()->startOfWeek()->toDateString();
-        $lastWeekEnd   = $now->copy()->subWeek()->endOfWeek()->toDateString();
-
-        $totalEmployees = Employee::count();
-
-        // =====================================================================
-        // TODAY'S ATTENDANCE METRICS
-        // =====================================================================
-        $todayLogs = Attendance::whereDate('date', $today)->get();
-
-        $onTimeToday      = $todayLogs->whereIn('status', ['present', 'unscheduled'])->count();
-        $unscheduledToday = $todayLogs->where('status', 'unscheduled')->count();
-        $undertimeToday   = $todayLogs->where('status', 'undertime')->count();
-        $totalPresentToday = $todayLogs->whereIn('status', ['present', 'unscheduled', 'late', 'undertime'])->count();
-
-        // Currently on floor (clocked in, not yet timed out) vs completed shift
-        $onDutyNowCount      = $todayLogs->whereNotNull('time_in')->whereNull('time_out')->count();
-        $completedShiftCount = $todayLogs->whereNotNull('time_in')->whereNotNull('time_out')->count();
-        $hoursToday          = round((float) $todayLogs->sum('total_hours'), 2);
-
-        // 1. LATE TODAY (Clocked in past their scheduled grace period)
-        $lateEmployees = Attendance::with(['employee.schedules' => function ($q) use ($todayName) {
-                $q->whereRaw('LOWER(day_of_week) = ?', [strtolower($todayName)]);
-            }])
-            ->whereDate('date', $today)
-            ->where('status', 'late')
-            ->orderBy('time_in')
-            ->get()
-            ->map(function ($log) use ($today) {
-                $schedule = $log->employee?->schedules?->first();
-                $log->late_display = null;
-
-                if ($schedule && !empty($schedule->start_time) && $log->time_in) {
-                    $shiftStart = Carbon::parse($today . ' ' . Carbon::parse($schedule->start_time)->format('H:i:s'));
-                    $timeIn     = Carbon::parse($log->time_in);
-
-                    if ($timeIn->gt($shiftStart)) {
-                        $totalMins = (int) round($shiftStart->diffInMinutes($timeIn));
-
-                        if ($totalMins >= 60) {
-                            $hrs  = intdiv($totalMins, 60);
-                            $mins = $totalMins % 60;
-                            $log->late_display = $mins > 0 ? "{$hrs}h {$mins}m late" : "{$hrs}h late";
-                        } else {
-                            $log->late_display = "{$totalMins}m late";
-                        }
-                    }
-                }
-
-                return $log;
-            });
-
-        // 2. ABSENT TODAY (Scheduled today, shift start time has passed, and no Time In recorded)
-        $loggedTodayIds = $todayLogs->pluck('employee_id')->toArray();
-
-        $scheduledTodayEmployees = Employee::with(['schedules' => function ($q) use ($todayName) {
-                $q->whereRaw('LOWER(day_of_week) = ?', [strtolower($todayName)]);
-            }])
-            ->whereHas('schedules', function ($q) use ($todayName) {
-                $q->whereRaw('LOWER(day_of_week) = ?', [strtolower($todayName)]);
-            })
-            ->orderBy('full_name')
-            ->get();
-
-        $scheduledTodayCount = $scheduledTodayEmployees->count();
-
-        $absentEmployees = $scheduledTodayEmployees
-            ->whereNotIn('id', $loggedTodayIds)
-            ->filter(function ($employee) use ($today, $now) {
-                $schedule = $employee->schedules->first();
-                if (!$schedule || empty($schedule->start_time)) {
-                    return false;
-                }
-
-                $shiftStart = Carbon::parse($today . ' ' . Carbon::parse($schedule->start_time)->format('H:i:s'));
-                $employee->today_schedule = $schedule;
-
-                return $now->gte($shiftStart);
-            })
-            ->values();
-
-        $lateToday   = $lateEmployees->count();
-        $absentToday = $absentEmployees->count();
-
-        // Keep legacy variable name for compatibility
-        $presentToday = $onTimeToday;
-
-        // =====================================================================
-        // YESTERDAY'S ATTENDANCE METRICS (FOR COMPARISON)
-        // =====================================================================
-        $yesterdayLogs = Attendance::whereDate('date', $yesterday)->get();
-
-        $onTimeYesterday       = $yesterdayLogs->whereIn('status', ['present', 'unscheduled'])->count();
-        $lateYesterday         = $yesterdayLogs->where('status', 'late')->count();
-        $totalPresentYesterday = $yesterdayLogs->whereIn('status', ['present', 'unscheduled', 'late', 'undertime'])->count();
-        $hoursYesterday        = round((float) $yesterdayLogs->sum('total_hours'), 2);
-
-        $loggedYesterdayIds = $yesterdayLogs->whereNotIn('status', ['absent'])->pluck('employee_id')->toArray();
-        $scheduledYesterdayCount = Schedule::whereRaw('LOWER(day_of_week) = ?', [strtolower($yesterdayName)])
-            ->whereHas('employee')
-            ->count();
-
-        $unloggedScheduledYesterday = Schedule::whereRaw('LOWER(day_of_week) = ?', [strtolower($yesterdayName)])
-            ->whereHas('employee')
-            ->whereNotIn('employee_id', $loggedYesterdayIds)
-            ->count();
-
-        $explicitAbsentYesterday = $yesterdayLogs->where('status', 'absent')->count();
-        $absentYesterday = max($explicitAbsentYesterday, $unloggedScheduledYesterday);
-
-        // Today vs. Yesterday Comparison Payload
-        $comparison = [
-            'today_label'     => $now->format('D, M d'),
-            'yesterday_label' => $yesterdayObj->format('D, M d'),
-            'metrics' => [
-                [
-                    'label'     => 'Total Clocked In',
-                    'today'     => $totalPresentToday,
-                    'yesterday' => $totalPresentYesterday,
-                    'diff'      => $totalPresentToday - $totalPresentYesterday,
-                    'positive'  => 'up', // higher is better
-                    'unit'      => 'staff',
-                ],
-                [
-                    'label'     => 'On-Time Arrivals',
-                    'today'     => $onTimeToday,
-                    'yesterday' => $onTimeYesterday,
-                    'diff'      => $onTimeToday - $onTimeYesterday,
-                    'positive'  => 'up',
-                    'unit'      => 'staff',
-                ],
-                [
-                    'label'     => 'Late Arrivals',
-                    'today'     => $lateToday,
-                    'yesterday' => $lateYesterday,
-                    'diff'      => $lateToday - $lateYesterday,
-                    'positive'  => 'down', // lower is better
-                    'unit'      => 'staff',
-                ],
-                [
-                    'label'     => 'Absences',
-                    'today'     => $absentToday,
-                    'yesterday' => $absentYesterday,
-                    'diff'      => $absentToday - $absentYesterday,
-                    'positive'  => 'down', // lower is better
-                    'unit'      => 'staff',
-                ],
-            ],
-            'hours_today'     => $hoursToday,
-            'hours_yesterday' => $hoursYesterday,
-            'hours_diff'      => round($hoursToday - $hoursYesterday, 2),
-        ];
-
-        // =====================================================================
-        // WEEKLY HOURS & INSIGHTFUL RATES
-        // =====================================================================
-        $weeklyHours     = round((float) Attendance::whereBetween('date', [$weekStart, $weekEnd])->sum('total_hours'), 2);
-        $lastWeekHours   = round((float) Attendance::whereBetween('date', [$lastWeekStart, $lastWeekEnd])->sum('total_hours'), 2);
-        $weeklyHoursDiff = round($weeklyHours - $lastWeekHours, 2);
-
-        $punctualityRate = $totalPresentToday > 0
-            ? (int) round(($onTimeToday / $totalPresentToday) * 100)
-            : 100;
-
-        $attendanceRate = $scheduledTodayCount > 0
-            ? min(100, (int) round(($totalPresentToday / $scheduledTodayCount) * 100))
-            : ($totalPresentToday > 0 ? 100 : 0);
-
-        // Dynamic Operational Insights
-        $insights = [];
-
-        $presentDelta = $totalPresentToday - $totalPresentYesterday;
-        if ($presentDelta > 0) {
-            $insights[] = [
-                'type' => 'positive',
-                'text' => "Attendance is up by {$presentDelta} staff compared to yesterday ({$totalPresentToday} vs. {$totalPresentYesterday} clocked in).",
-            ];
-        } elseif ($presentDelta < 0) {
-            $absDelta = abs($presentDelta);
-            $insights[] = [
-                'type' => 'warning',
-                'text' => "Attendance is down by {$absDelta} staff compared to yesterday ({$totalPresentToday} vs. {$totalPresentYesterday} clocked in).",
-            ];
-        } else {
-            $insights[] = [
-                'type' => 'neutral',
-                'text' => "Total attendance matches yesterday's headcount ({$totalPresentToday} staff clocked in).",
-            ];
-        }
-
-        if ($totalPresentToday > 0) {
-            $insights[] = [
-                'type' => $punctualityRate >= 90 ? 'positive' : 'warning',
-                'text' => "{$punctualityRate}% punctuality rate today ({$onTimeToday} on-time out of {$totalPresentToday} clocked-in employees).",
-            ];
-        }
-
-        if ($onDutyNowCount > 0) {
-            $insights[] = [
-                'type' => 'info',
-                'text' => "{$onDutyNowCount} staff currently on duty on the floor; {$completedShiftCount} have already timed out.",
-            ];
-        }
-
-        if ($unscheduledToday > 0) {
-            $insights[] = [
-                'type' => 'info',
-                'text' => "{$unscheduledToday} employee(s) reported under flexible / unscheduled verbal duty today (penalty-free).",
-            ];
-        }
-
-        if ($scheduledTodayCount === 0 && $totalPresentToday === 0) {
-            $insights[] = [
-                'type' => 'neutral',
-                'text' => "No fixed shifts are scheduled for {$todayName}. Any staff who scan in will be logged penalty-free.",
-            ];
-        }
-
-        // =====================================================================
-        // LAST 7 DAYS TREND CHART
-        // =====================================================================
-        $chartLabels  = [];
-        $presentTrend = [];
-        $lateTrend    = [];
-
-        for ($i = 6; $i >= 0; $i--) {
-            $day = Carbon::today()->subDays($i);
-            $chartLabels[]  = $day->format('M d');
-            $presentTrend[] = Attendance::whereDate('date', $day->toDateString())
-                ->whereIn('status', ['present', 'unscheduled', 'undertime'])
-                ->count();
-            $lateTrend[]    = Attendance::whereDate('date', $day->toDateString())
-                ->where('status', 'late')
-                ->count();
-        }
-
-        return view('admin.dashboard', compact(
-            'totalEmployees',
-            'presentToday',
-            'onTimeToday',
-            'unscheduledToday',
-            'undertimeToday',
-            'totalPresentToday',
-            'onDutyNowCount',
-            'completedShiftCount',
-            'scheduledTodayCount',
-            'lateToday',
-            'absentToday',
-            'weeklyHours',
-            'lastWeekHours',
-            'weeklyHoursDiff',
-            'punctualityRate',
-            'attendanceRate',
-            'comparison',
-            'insights',
-            'lateEmployees',
-            'absentEmployees',
-            'chartLabels',
-            'presentTrend',
-            'lateTrend'
-        ));
-    }
-}=== BLADE ===
+yushie@Samsung:/opt/lampp/htdocs/wangjeetime$ cd /opt/lampp/htdocs/wangjeetime && head -n 500 resources/views/admin/employees/index.blade.php
 @extends('layouts.app')
 
-@section('title', 'Admin Dashboard')
-@section('page-title', 'Admin Dashboard')
+@section('title', 'Employees')
+@section('page-title', 'Employee Management')
 
 @section('content')
 @php
-    $lateDiff   = $comparison['metrics'][2]['diff'] ?? 0;
-    $absentDiff = $comparison['metrics'][3]['diff'] ?? 0;
+    $view          = $view ?? request()->get('view', 'active');
+    $search        = $search ?? trim((string) request()->get('search', ''));
+    $activeCount   = $activeCount ?? \App\Models\Employee::count();
+    $archivedCount = $archivedCount ?? \App\Models\Employee::onlyTrashed()->count();
+
+    $resolveAvatar = function ($emp) {
+        $rawPhoto = $emp->photo ?? $emp->photo_path ?? $emp->profile_photo ?? $emp->avatar ?? null;
+        $photoUrl = null;
+
+        if ($rawPhoto) {
+            if (\Illuminate\Support\Str::startsWith($rawPhoto, ['http://', 'https://', '/'])) {
+                $photoUrl = $rawPhoto;
+            } elseif (file_exists(public_path($rawPhoto))) {
+                $photoUrl = asset($rawPhoto);
+            } else {
+                $photoUrl = asset('storage/' . ltrim($rawPhoto, '/'));
+            }
+        }
+
+        $parts    = preg_split('/\s+/', trim((string) $emp->full_name)) ?: [];
+        $first    = mb_substr($parts[0] ?? 'E', 0, 1);
+        $last     = count($parts) > 1 ? mb_substr(end($parts), 0, 1) : '';
+        $initials = strtoupper($first . $last);
+
+        return [$photoUrl, $initials];
+    };
 @endphp
 
-<div class="space-y-4 sm:space-y-5 min-w-0">
+<div x-data="employeeManager()" class="space-y-4 sm:space-y-5 min-w-0">
+
+    <!-- Flash Banners -->
+    @if(session('success'))
+        <div class="p-4 rounded-2xl bg-success text-white shadow-sm flex items-center gap-3">
+            <svg class="w-5 h-5 shrink-0" fill="none" stroke="currentColor" stroke-width="2.5" viewBox="0 0 24 24">
+                <path stroke-linecap="round" stroke-linejoin="round" d="M5 13l4 4L19 7"/>
+            </svg>
+            <span class="font-semibold text-sm">{{ session('success') }}</span>
+        </div>
+    @endif
+
+    @if(session('error'))
+        <div class="p-4 rounded-2xl bg-alertred text-white shadow-sm flex items-center gap-3">
+            <svg class="w-5 h-5 shrink-0" fill="none" stroke="currentColor" stroke-width="2.5" viewBox="0 0 24 24">
+                <path stroke-linecap="round" stroke-linejoin="round" d="M12 9v2m0 4h.01M10.29 3.86l-7.4 12.82A2 2 0 004.62 19.5h14.76a2 2 0 001.73-2.82l-7.4-12.82a2 2 0 00-3.42 0z"/>
+            </svg>
+            <span class="font-semibold text-sm">{{ session('error') }}</span>
+        </div>
+    @endif
+
+    @if($errors->any())
+        <div class="p-4 rounded-2xl bg-alertred text-white shadow-sm">
+            <ul class="list-disc list-inside text-sm space-y-1">
+                @foreach($errors->all() as $error)
+                    <li>{{ $error }}</li>
+                @endforeach
+            </ul>
+        </div>
+    @endif
 
     <!-- =================================================================== -->
-    <!-- 1. TODAY'S PULSE: 4 CORE KPI CARDS                                  -->
+    <!-- UNIFIED TOP ACTION & SEARCH BAR                                     -->
     <!-- =================================================================== -->
-    <div class="grid grid-cols-2 xl:grid-cols-4 gap-3 sm:gap-4">
+    <div class="bg-white rounded-2xl shadow-sm border border-gray-200 p-4 sm:p-5 flex flex-col lg:flex-row lg:items-center lg:justify-between gap-3.5">
 
-        <!-- Clocked In Today -->
-        <div class="bg-white rounded-2xl shadow-sm border border-gray-200 p-3.5 sm:p-5 flex flex-col justify-between">
-            <div class="flex items-center justify-between gap-1.5">
-                <p class="text-[10px] sm:text-xs font-bold uppercase tracking-wider text-gray-500">Clocked In</p>
-                <span class="hidden sm:inline-flex px-2 py-0.5 rounded-full bg-forest/10 text-forest text-[11px] font-extrabold shrink-0">
-                    {{ $attendanceRate }}%
+        <!-- Active vs. Archived Tabs -->
+        <div class="grid grid-cols-2 sm:flex items-center gap-2.5">
+            <a
+                href="{{ route('admin.employees.index', ['view' => 'active', 'search' => $search]) }}"
+                class="justify-center px-4 py-2.5 rounded-xl text-sm font-semibold transition inline-flex items-center gap-2
+                    {{ $view === 'active' ? 'bg-forest text-white shadow-2xs' : 'bg-softbg text-charcoal hover:bg-gray-200' }}"
+            >
+                <span>Active Staff</span>
+                <span class="px-2 py-0.5 rounded-full text-xs font-bold {{ $view === 'active' ? 'bg-white/20 text-white' : 'bg-white text-gray-600' }}">
+                    {{ $activeCount }}
                 </span>
-            </div>
-            <div class="flex items-baseline justify-between gap-1.5 mt-1.5 sm:mt-2">
-                <p class="text-2xl sm:text-3xl font-extrabold text-forest leading-none">
-                    {{ $totalPresentToday }}
-                    <span class="text-xs sm:text-sm font-semibold text-gray-400">/ {{ $totalEmployees }}</span>
-                </p>
-                <span class="sm:hidden px-2 py-0.5 rounded-full bg-forest/10 text-forest text-[10px] font-extrabold shrink-0">
-                    {{ $attendanceRate }}%
+            </a>
+
+            <a
+                href="{{ route('admin.employees.index', ['view' => 'archived', 'search' => $search]) }}"
+                class="justify-center px-4 py-2.5 rounded-xl text-sm font-semibold transition inline-flex items-center gap-2
+                    {{ $view === 'archived' ? 'bg-charcoal text-white shadow-2xs' : 'bg-softbg text-charcoal hover:bg-gray-200' }}"
+            >
+                <span>Archived</span>
+                <span class="px-2 py-0.5 rounded-full text-xs font-bold {{ $view === 'archived' ? 'bg-white/20 text-white' : 'bg-white text-gray-600' }}">
+                    {{ $archivedCount }}
                 </span>
-            </div>
-            <p class="text-[11px] sm:text-xs text-gray-500 mt-2 truncate">
-                <strong class="text-charcoal">{{ $onDutyNowCount }}</strong> on duty &bull;
-                <strong class="text-charcoal">{{ $completedShiftCount }}</strong> out
-            </p>
+            </a>
         </div>
 
-        <!-- On Time Today -->
-        <div class="bg-white rounded-2xl shadow-sm border border-gray-200 p-3.5 sm:p-5 flex flex-col justify-between">
-            <div class="flex items-center justify-between gap-1.5">
-                <p class="text-[10px] sm:text-xs font-bold uppercase tracking-wider text-gray-500">On Time</p>
-                <span class="hidden sm:inline-flex px-2 py-0.5 rounded-full bg-problue/10 text-problue text-[11px] font-extrabold shrink-0">
-                    {{ $punctualityRate }}%
-                </span>
-            </div>
-            <div class="flex items-baseline justify-between gap-1.5 mt-1.5 sm:mt-2">
-                <p class="text-2xl sm:text-3xl font-extrabold text-charcoal leading-none">{{ $onTimeToday }}</p>
-                <span class="sm:hidden px-2 py-0.5 rounded-full bg-problue/10 text-problue text-[10px] font-extrabold shrink-0">
-                    {{ $punctualityRate }}%
-                </span>
-            </div>
-            <p class="text-[11px] sm:text-xs text-gray-500 mt-2 truncate">
-                @if($unscheduledToday > 0)
-                    Includes <strong class="text-forest">{{ $unscheduledToday }}</strong> flexible
-                @else
-                    Within grace period
-                @endif
-            </p>
-        </div>
+        <!-- Inline Search + Add Employee Button -->
+        <div class="flex flex-col sm:flex-row items-stretch sm:items-center gap-2.5">
+            <form method="GET" action="{{ route('admin.employees.index') }}" class="relative flex-1 sm:w-72">
+                <input type="hidden" name="view" value="{{ $view }}">
+                <input
+                    type="text"
+                    name="search"
+                    value="{{ $search }}"
+                    placeholder="Search name, email, QR, PIN..."
+                    class="w-full pl-4 pr-14 py-2.5 bg-softbg border border-gray-300 rounded-xl text-sm text-charcoal focus:bg-white focus:outline-none focus:border-problue transition"
+                >
+                <div class="absolute inset-y-0 right-3 flex items-center gap-1.5">
+                    @if($search !== '')
+                        <a
+                            href="{{ route('admin.employees.index', ['view' => $view]) }}"
+                            title="Clear search"
+                            class="text-gray-400 hover:text-alertred text-sm font-bold px-1"
+                        >
+                            ✕
+                        </a>
+                    @endif
+                    <button
+                        type="submit"
+                        aria-label="Search"
+                        class="text-gray-500 hover:text-charcoal cursor-pointer"
+                    >
+                        <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+                            <path stroke-linecap="round" stroke-linejoin="round" d="M21 21l-4.35-4.35M17 11a6 6 0 11-12 0 6 6 0 0112 0z"/>
+                        </svg>
+                    </button>
+                </div>
+            </form>
 
-        <!-- Late Today -->
-        <div class="bg-white rounded-2xl shadow-sm border border-gray-200 p-3.5 sm:p-5 flex flex-col justify-between">
-            <div class="flex items-center justify-between gap-1.5">
-                <p class="text-[10px] sm:text-xs font-bold uppercase tracking-wider text-gray-500">Late Today</p>
-                <span class="hidden sm:inline-flex px-2 py-0.5 rounded-full text-[11px] font-extrabold shrink-0 {{ $lateDiff <= 0 ? 'bg-success/15 text-forest' : 'bg-alertred/15 text-alertred' }}">
-                    {{ $lateDiff > 0 ? '+' . $lateDiff : $lateDiff }} vs yest.
-                </span>
-            </div>
-            <div class="flex items-baseline justify-between gap-1.5 mt-1.5 sm:mt-2">
-                <p class="text-2xl sm:text-3xl font-extrabold leading-none {{ $lateToday > 0 ? 'text-alertred' : 'text-charcoal' }}">
-                    {{ $lateToday }}
-                </p>
-                <span class="sm:hidden px-2 py-0.5 rounded-full text-[10px] font-extrabold shrink-0 {{ $lateDiff <= 0 ? 'bg-success/15 text-forest' : 'bg-alertred/15 text-alertred' }}">
-                    {{ $lateDiff > 0 ? '+' . $lateDiff : $lateDiff }} vs yest.
-                </span>
-            </div>
-            <p class="text-[11px] sm:text-xs text-gray-500 mt-2 truncate">
-                {{ $lateToday > 0 ? 'Arrived past grace period' : 'No late arrivals' }}
-            </p>
+            @if($view === 'active')
+                <button
+                    type="button"
+                    @click="openAddModal()"
+                    class="justify-center px-5 py-2.5 bg-forest hover:bg-forest-dark text-white text-sm font-bold rounded-xl shadow-xs transition cursor-pointer inline-flex items-center gap-2 shrink-0"
+                >
+                    <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2.5" viewBox="0 0 24 24">
+                        <path stroke-linecap="round" stroke-linejoin="round" d="M12 4v16m8-8H4"/>
+                    </svg>
+                    <span>Add Employee</span>
+                </button>
+            @endif
         </div>
-
-        <!-- Absent Today -->
-        <div class="bg-white rounded-2xl shadow-sm border border-gray-200 p-3.5 sm:p-5 flex flex-col justify-between">
-            <div class="flex items-center justify-between gap-1.5">
-                <p class="text-[10px] sm:text-xs font-bold uppercase tracking-wider text-gray-500">Absent Today</p>
-                <span class="hidden sm:inline-flex px-2 py-0.5 rounded-full text-[11px] font-extrabold shrink-0 {{ $absentDiff <= 0 ? 'bg-success/15 text-forest' : 'bg-amber-500/20 text-amber-800' }}">
-                    {{ $absentDiff > 0 ? '+' . $absentDiff : $absentDiff }} vs yest.
-                </span>
-            </div>
-            <div class="flex items-baseline justify-between gap-1.5 mt-1.5 sm:mt-2">
-                <p class="text-2xl sm:text-3xl font-extrabold leading-none {{ $absentToday > 0 ? 'text-amber-700' : 'text-charcoal' }}">
-                    {{ $absentToday }}
-                </p>
-                <span class="sm:hidden px-2 py-0.5 rounded-full text-[10px] font-extrabold shrink-0 {{ $absentDiff <= 0 ? 'bg-success/15 text-forest' : 'bg-amber-500/20 text-amber-800' }}">
-                    {{ $absentDiff > 0 ? '+' . $absentDiff : $absentDiff }} vs yest.
-                </span>
-            </div>
-            <p class="text-[11px] sm:text-xs text-gray-500 mt-2 truncate">
-                Out of <strong class="text-charcoal">{{ $scheduledTodayCount }}</strong> scheduled
-            </p>
-        </div>
-
     </div>
 
     <!-- =================================================================== -->
-    <!-- 2. ACTIONABLE DAILY WATCHLIST: WHO NEEDS ATTENTION TODAY            -->
+    <!-- EMPLOYEE LIST CONTAINER                                             -->
     <!-- =================================================================== -->
-    <div class="grid grid-cols-1 lg:grid-cols-2 gap-4 sm:gap-5 items-stretch">
+    <div class="bg-white rounded-2xl shadow-sm border border-gray-200 overflow-visible">
 
-        <!-- Late Arrivals Today -->
-        <div x-data="{ expanded: false }" class="bg-white rounded-2xl shadow-sm border border-gray-200 p-4 sm:p-5 flex flex-col">
-            <div class="flex items-center justify-between gap-2 pb-3 border-b border-gray-100 shrink-0">
-                <div class="flex items-center gap-2 min-w-0">
-                    <h3 class="text-sm sm:text-base font-bold text-charcoal truncate">Late Arrivals Today</h3>
-                    <span class="px-2 py-0.5 rounded-full bg-alertred/15 text-alertred text-xs font-bold shrink-0">
-                        {{ $lateToday }}
-                    </span>
-                </div>
-                <a href="{{ route('admin.attendance', ['range' => 'today', 'status' => 'late']) }}" class="text-xs font-semibold text-problue hover:underline shrink-0">
-                    View Logs &rarr;
-                </a>
-            </div>
+        <!-- MOBILE & TABLET VIEW: STACKED EMPLOYEE CARDS -->
+        <div class="lg:hidden divide-y divide-gray-200">
+            @forelse($employees as $emp)
+                @php [$photoUrl, $initials] = $resolveAvatar($emp); @endphp
+                <div x-data="{ showQr: false, showPin: false }" class="p-4 flex items-start justify-between gap-3">
+                    <div class="flex items-start gap-3 min-w-0 flex-1">
+                        <!-- Avatar / Initials -->
+                        <div class="relative w-11 h-11 rounded-full bg-forest/15 text-forest font-extrabold text-sm flex items-center justify-center shrink-0 overflow-hidden border border-forest/20 mt-0.5">
+                            <span>{{ $initials }}</span>
+                            @if($photoUrl)
+                                <img
+                                    src="{{ $photoUrl }}"
+                                    alt="{{ $emp->full_name }}"
+                                    onerror="this.remove()"
+                                    class="absolute inset-0 w-full h-full object-cover"
+                                >
+                            @endif
+                        </div>
 
-            @if($lateEmployees->isEmpty())
-                <div class="mt-3 py-4 sm:py-5 text-center rounded-xl bg-softbg border border-gray-200/80 px-4">
-                    @if($totalPresentToday === 0)
-                        <p class="text-xs sm:text-sm font-medium text-gray-500">No staff clocked in yet.</p>
-                    @else
-                        <p class="text-xs sm:text-sm font-semibold text-forest">All clocked-in staff arrived on time.</p>
-                    @endif
-                </div>
-            @else
-                <div class="divide-y divide-gray-100 mt-1 lg:max-h-52 lg:overflow-y-auto lg:pr-1 custom-scrollbar">
-                    @foreach($lateEmployees as $log)
-                        <div
-                            @if($loop->index >= 5) x-show="expanded" x-cloak @endif
-                            class="py-2.5 flex items-center justify-between gap-3"
-                        >
+                        <div class="min-w-0 flex-1 space-y-1.5">
                             <div class="min-w-0">
-                                <p class="text-xs sm:text-sm font-bold text-charcoal truncate">
-                                    {{ $log->employee->full_name ?? 'Employee' }}
-                                </p>
-                                <p class="text-[11px] text-gray-500 font-mono mt-0.5">
-                                    In: {{ $log->time_in ? $log->time_in->format('h:i A') : '—' }}
-                                    @if(!empty($log->late_display))
-                                        <span class="text-alertred font-sans font-semibold">({{ $log->late_display }})</span>
+                                <p class="font-bold text-base text-charcoal truncate">{{ $emp->full_name }}</p>
+                                <p class="text-sm text-gray-500 truncate">
+                                    {{ $emp->position }}
+                                    @if($emp->contact_number)
+                                        <span class="text-gray-300 mx-1">&bull;</span>
+                                        <span class="text-gray-500">{{ $emp->contact_number }}</span>
                                     @endif
                                 </p>
-                            </div>
-                            <span class="px-2.5 py-0.5 rounded-full bg-alertred/15 text-alertred text-[10px] font-bold uppercase shrink-0">
-                                Late
-                            </span>
-                        </div>
-                    @endforeach
-                </div>
-
-                @if($lateEmployees->count() > 5)
-                    <button
-                        type="button"
-                        @click="expanded = !expanded"
-                        class="lg:hidden mt-2 pt-2 border-t border-gray-100 w-full text-center text-xs font-semibold text-problue hover:underline cursor-pointer"
-                    >
-                        <span x-show="!expanded">Show all {{ $lateEmployees->count() }} late arrivals</span>
-                        <span x-show="expanded" x-cloak>Show fewer</span>
-                    </button>
-                @endif
-            @endif
-        </div>
-
-        <!-- Absent Staff Today -->
-        <div x-data="{ expanded: false }" class="bg-white rounded-2xl shadow-sm border border-gray-200 p-4 sm:p-5 flex flex-col">
-            <div class="flex items-center justify-between gap-2 pb-3 border-b border-gray-100 shrink-0">
-                <div class="flex items-center gap-2 min-w-0">
-                    <h3 class="text-sm sm:text-base font-bold text-charcoal truncate">Absent Staff Today</h3>
-                    <span class="px-2 py-0.5 rounded-full bg-amber-500/15 text-amber-800 text-xs font-bold shrink-0">
-                        {{ $absentToday }}
-                    </span>
-                </div>
-                <a href="{{ route('admin.schedules') }}" class="text-xs font-semibold text-forest hover:underline shrink-0">
-                    Check Roster &rarr;
-                </a>
-            </div>
-
-            @if($absentEmployees->isEmpty())
-                <div class="mt-3 py-4 sm:py-5 text-center rounded-xl bg-softbg border border-gray-200/80 px-4">
-                    <p class="text-xs sm:text-sm font-semibold text-charcoal">No absences right now.</p>
-                </div>
-            @else
-                <div class="divide-y divide-gray-100 mt-1 lg:max-h-52 lg:overflow-y-auto lg:pr-1 custom-scrollbar">
-                    @foreach($absentEmployees as $emp)
-                        @php
-                            $sched = $emp->today_schedule ?? null;
-                            $shiftWindow = $sched
-                                ? \Carbon\Carbon::parse($sched->start_time)->format('g:i A') . ' – ' . \Carbon\Carbon::parse($sched->end_time)->format('g:i A')
-                                : 'Scheduled Today';
-                        @endphp
-                        <div
-                            @if($loop->index >= 5) x-show="expanded" x-cloak @endif
-                            class="py-2.5 flex items-center justify-between gap-3"
-                        >
-                            <div class="min-w-0">
-                                <p class="text-xs sm:text-sm font-bold text-charcoal truncate">{{ $emp->full_name }}</p>
-                                <p class="text-[11px] text-gray-500 font-mono mt-0.5">
-                                    Shift: {{ $shiftWindow }}
+                                <p class="text-xs text-problue font-medium truncate mt-0.5">
+                                    {{ $emp->user?->email ?? ($emp->email ?? 'No login email') }}
                                 </p>
                             </div>
-                            <span class="px-2.5 py-0.5 rounded-full bg-amber-500/15 text-amber-800 text-[10px] font-bold uppercase shrink-0">
-                                Absent
-                            </span>
+
+                            <!-- QR & 6-Digit PIN Pills with Show/Hide Eye Buttons -->
+                            <div class="flex flex-wrap items-center gap-2 pt-1">
+                                <span class="inline-flex items-center gap-1.5 font-mono text-xs font-bold px-2.5 py-1 rounded-lg bg-softbg border border-gray-200 text-charcoal">
+                                    <span x-text="showQr ? {{ \Illuminate\Support\Js::from($emp->qr_code) }} : '••••••••'">••••••••</span>
+                                    <button
+                                        type="button"
+                                        @click="showQr = !showQr"
+                                        :aria-label="showQr ? 'Hide QR code' : 'Show QR code'"
+                                        class="text-gray-500 hover:text-charcoal cursor-pointer"
+                                    >
+                                        <svg x-show="!showQr" class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+                                            <path stroke-linecap="round" stroke-linejoin="round" d="M15 12a3 3 0 11-6 0 3 3 0 016 0z"/>
+                                            <path stroke-linecap="round" stroke-linejoin="round" d="M2.458 12C3.732 7.943 7.523 5 12 5c4.478 0 8.268 2.943 9.542 7-1.274 4.057-5.064 7-9.542 7-4.477 0-8.268-2.943-9.542-7z"/>
+                                        </svg>
+                                        <svg x-show="showQr" x-cloak class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+                                            <path stroke-linecap="round" stroke-linejoin="round" d="M13.875 18.825A10.05 10.05 0 0112 19c-4.478 0-8.268-2.943-9.543-7a9.97 9.97 0 011.563-3.029m5.858.908a3 3 0 114.243 4.243M9.878 9.878l4.242 4.242M9.88 9.88l-3.29-3.29m7.532 7.532l3.29 3.29M3 3l3.59 3.59m0 0A9.953 9.953 0 0112 5c4.478 0 8.268 2.943 9.543 7a10.025 10.025 0 01-4.132 5.411m0 0L21 21"/>
+                                        </svg>
+                                    </button>
+                                </span>
+
+                                <span class="inline-flex items-center gap-1.5 font-mono text-xs font-bold px-2.5 py-1 rounded-lg bg-success/10 border border-forest/15 text-forest">
+                                    <span>PIN: <span x-text="showPin ? {{ \Illuminate\Support\Js::from($emp->pin_code) }} : '••••••'">••••••</span></span>
+                                    <button
+                                        type="button"
+                                        @click="showPin = !showPin"
+                                        :aria-label="showPin ? 'Hide PIN' : 'Show PIN'"
+                                        class="text-forest/70 hover:text-forest cursor-pointer"
+                                    >
+                                        <svg x-show="!showPin" class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+                                            <path stroke-linecap="round" stroke-linejoin="round" d="M15 12a3 3 0 11-6 0 3 3 0 016 0z"/>
+                                            <path stroke-linecap="round" stroke-linejoin="round" d="M2.458 12C3.732 7.943 7.523 5 12 5c4.478 0 8.268 2.943 9.542 7-1.274 4.057-5.064 7-9.542 7-4.477 0-8.268-2.943-9.542-7z"/>
+                                        </svg>
+                                        <svg x-show="showPin" x-cloak class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+                                            <path stroke-linecap="round" stroke-linejoin="round" d="M13.875 18.825A10.05 10.05 0 0112 19c-4.478 0-8.268-2.943-9.543-7a9.97 9.97 0 011.563-3.029m5.858.908a3 3 0 114.243 4.243M9.878 9.878l4.242 4.242M9.88 9.88l-3.29-3.29m7.532 7.532l3.29 3.29M3 3l3.59 3.59m0 0A9.953 9.953 0 0112 5c4.478 0 8.268 2.943 9.543 7a10.025 10.025 0 01-4.132 5.411m0 0L21 21"/>
+                                        </svg>
+                                    </button>
+                                </span>
+                            </div>
                         </div>
-                    @endforeach
-                </div>
+                    </div>
 
-                @if($absentEmployees->count() > 5)
-                    <button
-                        type="button"
-                        @click="expanded = !expanded"
-                        class="lg:hidden mt-2 pt-2 border-t border-gray-100 w-full text-center text-xs font-semibold text-forest hover:underline cursor-pointer"
-                    >
-                        <span x-show="!expanded">Show all {{ $absentEmployees->count() }} absent staff</span>
-                        <span x-show="expanded" x-cloak>Show fewer</span>
-                    </button>
-                @endif
-            @endif
+                    <!-- Horizontal 3-Dots Action Dropdown -->
+                    <div x-data="{ open: false }" @keydown.escape.window="open = false" class="relative shrink-0">
+                        <button
+                            type="button"
+                            @click="open = !open"
+                            aria-label="Employee actions"
+                            class="w-10 h-10 inline-flex items-center justify-center rounded-xl text-gray-500 hover:text-charcoal hover:bg-gray-100 focus:outline-none transition cursor-pointer"
+                        >
+                            <svg class="w-6 h-6" fill="currentColor" viewBox="0 0 20 20">
+                                <path d="M6 10a2 2 0 11-4 0 2 2 0 014 0zM12 10a2 2 0 11-4 0 2 2 0 014 0zM16 12a2 2 0 100-4 2 2 0 000 4z"/>
+                            </svg>
+                        </button>
+
+                        <div
+                            x-show="open"
+                            x-cloak
+                            @click.outside="open = false"
+                            x-transition:enter="transition ease-out duration-100"
+                            x-transition:enter-start="transform opacity-0 scale-95"
+                            x-transition:enter-end="transform opacity-100 scale-100"
+                            x-transition:leave="transition ease-in duration-75"
+                            x-transition:leave-start="transform opacity-100 scale-100"
+                            x-transition:leave-end="transform opacity-0 scale-95"
+                            class="absolute right-0 z-40 w-48 rounded-xl bg-white shadow-lg border border-gray-200 py-1.5 text-left
+                                   {{ ($loop->remaining < 2 && $loop->count > 2) ? 'bottom-full mb-1.5 origin-bottom-right' : 'top-full mt-1.5 origin-top-right' }}"
+                        >
+                            @if($view === 'active')
+                                <button
+                                    type="button"
+                                    @click="open = false; openEditModal({
+                                        updateUrl: '{{ route('admin.employees.update', $emp->id) }}',
+                                        full_name: {{ \Illuminate\Support\Js::from($emp->full_name) }},
+                                        position: {{ \Illuminate\Support\Js::from($emp->position) }},
+                                        email: {{ \Illuminate\Support\Js::from($emp->user?->email ?? ($emp->email ?? '')) }},
+                                        contact_number: {{ \Illuminate\Support\Js::from($emp->contact_number ?? '') }},
+                                        date_hired: '{{ $emp->date_hired ? \Carbon\Carbon::parse($emp->date_hired)->format('Y-m-d') : '' }}',
+                                        photo_url: {{ \Illuminate\Support\Js::from($photoUrl) }},
+                                        initials: {{ \Illuminate\Support\Js::from($initials) }}
+                                    })"
+                                    class="w-full px-4 py-2.5 text-sm font-semibold text-charcoal hover:bg-softbg flex items-center gap-2.5 cursor-pointer"
+                                >
+                                    <svg class="w-4 h-4 text-gray-500" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+                                        <path stroke-linecap="round" stroke-linejoin="round" d="M11 5H6a2 2 0 00-2 2v11a2 2 0 002 2h11a2 2 0 002-2v-5m-1.414-9.414a2 2 0 112.828 2.828L11.828 15H9v-2.828l8.586-8.586z"/>
+                                    </svg>
+                                    <span>Edit Details</span>
+                                </button>
+
+                                <a
+                                    href="{{ route('admin.employees.id-card', $emp->id) }}"
+                                    target="_blank"
+                                    @click="open = false"
+                                    class="w-full px-4 py-2.5 text-sm font-semibold text-problue hover:bg-softbg flex items-center gap-2.5"
+                                >
+                                    <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+                                        <path stroke-linecap="round" stroke-linejoin="round" d="M10 6H5a2 2 0 00-2 2v9a2 2 0 002 2h14a2 2 0 002-2V8a2 2 0 00-2-2h-5m-4 0V5a2 2 0 114 0v1m-4 0a2 2 0 104 0m-5 8a2 2 0 100-4 2 2 0 000 4zm0 0c1.306 0 2.417.835 2.83 2M9 14a3.001 3.001 0 00-2.83 2M15 11h3m-3 4h2"/>
+                                    </svg>
+                                    <span>QR ID Card</span>
+                                </a>
+
+                                <div class="my-1 border-t border-gray-100"></div>
+
+                                <button
+                                    type="button"
+                                    @click="open = false; openArchiveModal({
+                                        archiveUrl: '{{ route('admin.employees.destroy', $emp->id) }}',
+                                        full_name: {{ \Illuminate\Support\Js::from($emp->full_name) }},
+                                        position: {{ \Illuminate\Support\Js::from($emp->position) }},
+                                        qr_code: {{ \Illuminate\Support\Js::from($emp->qr_code) }}
+                                    })"
+                                    class="w-full px-4 py-2.5 text-sm font-semibold text-alertred hover:bg-alertred/10 flex items-center gap-2.5 cursor-pointer"
+                                >
+                                    <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+                                        <path stroke-linecap="round" stroke-linejoin="round" d="M5 8h14M5 8a2 2 0 110-4h14a2 2 0 110 4M5 8v10a2 2 0 002 2h10a2 2 0 002-2V8m-9 4h4"/>
+                                    </svg>
+                                    <span>Archive Staff</span>
+                                </button>
+                            @else
+                                <form method="POST" action="{{ route('admin.archives.restore', $emp->id) }}">
+                                    @csrf
+                                    <button
+                                        type="submit"
+                                        class="w-full px-4 py-2.5 text-sm font-semibold text-forest hover:bg-softbg flex items-center gap-2.5 cursor-pointer"
+                                    >
+                                        <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+                                            <path stroke-linecap="round" stroke-linejoin="round" d="M4 4v5h.582m15.356 2A8.001 8.001 0 004.582 9m0 0H9m11 11v-5h-.581m0 0a8.003 8.003 0 01-15.357-2m15.357 2H15"/>
+                                        </svg>
+                                        <span>Restore Staff</span>
+                                    </button>
+                                </form>
+                            @endif
+                        </div>
+                    </div>
+                </div>
+            @empty
+                <div class="px-5 py-12 text-center text-base text-gray-500">
+                    No {{ $view }} employees found{{ $search !== '' ? ' matching "' . $search . '"' : '' }}.
+                </div>
+            @endforelse
         </div>
 
-    </div>
+        <!-- DESKTOP VIEW: STREAMLINED 6-COLUMN EMPLOYEES TABLE (FITS 100% WIDTH) -->
+        <div class="hidden lg:block overflow-visible">
+            <table class="w-full table-fixed text-left border-collapse">
+                <thead>
+                    <tr class="bg-gray-50 border-b border-gray-200 text-xs uppercase tracking-wider text-gray-600 font-bold">
+                        <th class="w-[26%] px-3.5 xl:px-5 py-4 rounded-tl-2xl">Employee</th>
+                        <th class="w-[24%] px-3.5 xl:px-5 py-4">Role &amp; Login</th>
+                        <th class="w-[17%] px-3 xl:px-5 py-4">QR Code</th>
+                        <th class="w-[13%] px-3 xl:px-5 py-4">6-Digit PIN</th>
+                        <th class="w-[12%] px-3 xl:px-5 py-4">Date Hired</th>
+                        <th class="w-[8%] px-2 xl:px-4 py-4 text-center rounded-tr-2xl">Actions</th>
+                    </tr>
+                </thead>
+                <tbody class="divide-y divide-gray-100 text-sm text-charcoal">
+                    @forelse($employees as $emp)
+                        @php [$photoUrl, $initials] = $resolveAvatar($emp); @endphp
+                        <tr x-data="{ showQr: false, showPin: false }" class="hover:bg-softbg/60 transition">
+                            <!-- Employee Avatar, Name & Contact -->
+                            <td class="px-3.5 xl:px-5 py-4">
+                                <div class="flex items-center gap-3 min-w-0">
+                                    <div class="relative w-10 h-10 rounded-full bg-forest/15 text-forest font-extrabold text-sm flex items-center justify-center shrink-0 overflow-hidden border border-forest/20">
+                                        <span>{{ $initials }}</span>
+                                        @if($photoUrl)
+                                            <img
+                                                src="{{ $photoUrl }}"
+                                                alt="{{ $emp->full_name }}"
+                                                onerror="this.remove()"
+                                                class="absolute inset-0 w-full h-full object-cover"
+                                            >
+                                        @endif
+                                    </div>
 
-    <!-- =================================================================== -->
-    <!-- 3. 7-DAY TREND & HOURS SUMMARY                                      -->
-    <!-- =================================================================== -->
-    <div class="grid grid-cols-1 lg:grid-cols-12 gap-4 sm:gap-5 items-stretch">
+                                    <div class="min-w-0 flex-1">
+                                        <p class="text-base font-bold text-charcoal leading-snug truncate" title="{{ $emp->full_name }}">
+                                            {{ $emp->full_name }}
+                                        </p>
+                                        @if($emp->contact_number)
+                                            <p class="text-sm text-gray-500 mt-0.5 truncate">{{ $emp->contact_number }}</p>
+                                        @endif
+                                    </div>
+                                </div>
+                            </td>
 
-        <!-- Left (8 cols): 7-Day Attendance Overview -->
-        <div class="lg:col-span-8 bg-white rounded-2xl shadow-sm border border-gray-200 p-4 sm:p-5 min-w-0 flex flex-col justify-between">
-            <div class="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-2 mb-3">
-                <div>
-                    <h3 class="text-sm sm:text-base font-bold text-charcoal">7-Day Attendance Trend</h3>
-                    <p class="text-xs text-gray-500">Present vs. Late check-ins over the past 7 days</p>
-                </div>
-                <div class="flex items-center gap-3 pt-0.5 sm:pt-0">
-                    <a href="{{ route('admin.attendance') }}" class="text-xs font-semibold text-forest hover:underline">
-                        Open Scanner &rarr;
-                    </a>
-                    <span class="text-gray-300 sm:hidden">&bull;</span>
-                    <a href="{{ route('admin.reports', ['period' => 'weekly']) }}" class="text-xs font-semibold text-problue hover:underline">
-                        Full Reports &rarr;
-                    </a>
-                </div>
-            </div>
-            <div class="relative h-52 sm:h-56 w-full">
-                <canvas id="attendanceTrendChart"></canvas>
-            </div>
-        </div>
+                            <!-- Position & Portal Login Email -->
+                            <td class="px-3.5 xl:px-5 py-4">
+                                <p class="text-sm font-semibold text-charcoal truncate" title="{{ $emp->position }}">
+                                    {{ $emp->position }}
+                                </p>
+                                <p class="text-sm text-problue font-medium mt-0.5 truncate" title="{{ $emp->user?->email ?? ($emp->email ?? '—') }}">
+                                    {{ $emp->user?->email ?? ($emp->email ?? '—') }}
+                                </p>
+                            </td>
 
-        <!-- Right (4 cols): Logged Hours & Key Takeaway -->
-        <div class="lg:col-span-4 bg-white rounded-2xl shadow-sm border border-gray-200 p-4 sm:p-5 flex flex-col justify-between gap-4">
-            <div class="space-y-3">
-                <h3 class="text-sm sm:text-base font-bold text-charcoal pb-2.5 border-b border-gray-100">
-                    Hours & Summary
-                </h3>
+                            <!-- QR Code Cell (Hidden by Default + Eye Toggle) -->
+                            <td class="px-3 xl:px-5 py-4 font-mono text-sm font-semibold whitespace-nowrap">
+                                <div class="inline-flex items-center gap-1.5 px-2.5 py-1.5 rounded-lg bg-softbg border border-gray-200 max-w-full">
+                                    <span class="truncate" x-text="showQr ? {{ \Illuminate\Support\Js::from($emp->qr_code) }} : '••••••••'">••••••••</span>
+                                    <button
+                                        type="button"
+                                        @click="showQr = !showQr"
+                                        :title="showQr ? 'Hide QR Code' : 'Show QR Code'"
+                                        :aria-label="showQr ? 'Hide QR Code' : 'Show QR Code'"
+                                        class="text-gray-500 hover:text-charcoal transition cursor-pointer shrink-0"
+                                    >
+                                        <svg x-show="!showQr" class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+                                            <path stroke-linecap="round" stroke-linejoin="round" d="M15 12a3 3 0 11-6 0 3 3 0 016 0z"/>
+                                            <path stroke-linecap="round" stroke-linejoin="round" d="M2.458 12C3.732 7.943 7.523 5 12 5c4.478 0 8.268 2.943 9.542 7-1.274 4.057-5.064 7-9.542 7-4.477 0-8.268-2.943-9.542-7z"/>
+                                        </svg>
+                                        <svg x-show="showQr" x-cloak class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+                                            <path stroke-linecap="round" stroke-linejoin="round" d="M13.875 18.825A10.05 10.05 0 0112 19c-4.478 0-8.268-2.943-9.543-7a9.97 9.97 0 011.563-3.029m5.858.908a3 3 0 114.243 4.243M9.878 9.878l4.242 4.242M9.88 9.88l-3.29-3.29m7.532 7.532l3.29 3.29M3 3l3.59 3.59m0 0A9.953 9.953 0 0112 5c4.478 0 8.268 2.943 9.543 7a10.025 10.025 0 01-4.132 5.411m0 0L21 21"/>
+                                        </svg>
+                                    </button>
+                                </div>
+                            </td>
 
-                <!-- Today's Hours Logged -->
-                <div class="p-3.5 rounded-xl bg-softbg border border-gray-200/80">
-                    <div class="flex items-center justify-between gap-2">
-                        <span class="text-xs font-semibold text-gray-500">Logged Today</span>
-                        <span class="px-2 py-0.5 rounded-full text-[11px] font-bold {{ $comparison['hours_diff'] >= 0 ? 'bg-success/15 text-forest' : 'bg-amber-500/20 text-amber-800' }}">
-                            {{ $comparison['hours_diff'] >= 0 ? '+' : '' }}{{ number_format($comparison['hours_diff'], 1) }}h vs yest.
-                        </span>
-                    </div>
-                    <div class="mt-1.5 flex items-baseline justify-between font-mono">
-                        <span class="text-xl font-extrabold text-charcoal">{{ number_format($comparison['hours_today'], 1) }} hrs</span>
-                        <span class="text-xs text-gray-400">Yest: {{ number_format($comparison['hours_yesterday'], 1) }}h</span>
-                    </div>
-                </div>
+                            <!-- 6-Digit PIN Cell (Hidden by Default + Eye Toggle) -->
+                            <td class="px-3 xl:px-5 py-4 font-mono text-sm font-bold text-forest whitespace-nowrap">
+                                <div class="inline-flex items-center gap-1.5 px-2.5 py-1.5 rounded-lg bg-success/10 border border-forest/15">
+                                    <span x-text="showPin ? {{ \Illuminate\Support\Js::from($emp->pin_code) }} : '••••••'">••••••</span>
+                                    <button
+                                        type="button"
+                                        @click="showPin = !showPin"
+                                        :title="showPin ? 'Hide 6-Digit PIN' : 'Show 6-Digit PIN'"
+                                        :aria-label="showPin ? 'Hide 6-Digit PIN' : 'Show 6-Digit PIN'"
+                                        class="text-forest/70 hover:text-forest transition cursor-pointer shrink-0"
+                                    >
+                                        <svg x-show="!showPin" class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+                                            <path stroke-linecap="round" stroke-linejoin="round" d="M15 12a3 3 0 11-6 0 3 3 0 016 0z"/>
+                                            <path stroke-linecap="round" stroke-linejoin="round" d="M2.458 12C3.732 7.943 7.523 5 12 5c4.478 0 8.268 2.943 9.542 7-1.274 4.057-5.064 7-9.542 7-4.477 0-8.268-2.943-9.542-7z"/>
+                                        </svg>
+                                        <svg x-show="showPin" x-cloak class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+                                            <path stroke-linecap="round" stroke-linejoin="round" d="M13.875 18.825A10.05 10.05 0 0112 19c-4.478 0-8.268-2.943-9.543-7a9.97 9.97 0 011.563-3.029m5.858.908a3 3 0 114.243 4.243M9.878 9.878l4.242 4.242M9.88 9.88l-3.29-3.29m7.532 7.532l3.29 3.29M3 3l3.59 3.59m0 0A9.953 9.953 0 0112 5c4.478 0 8.268 2.943 9.543 7a10.025 10.025 0 01-4.132 5.411m0 0L21 21"/>
+                                        </svg>
+                                    </button>
+                                </div>
+                            </td>
 
-                <!-- Weekly Hours Total -->
-                <div class="p-3.5 rounded-xl bg-softbg border border-gray-200/80">
-                    <div class="flex items-center justify-between gap-2">
-                        <span class="text-xs font-semibold text-gray-500">This Week Total</span>
-                        <span class="px-2 py-0.5 rounded-full text-[11px] font-bold {{ $weeklyHoursDiff >= 0 ? 'bg-success/15 text-forest' : 'bg-amber-500/20 text-amber-800' }}">
-                            {{ $weeklyHoursDiff >= 0 ? '+' : '' }}{{ number_format($weeklyHoursDiff, 1) }}h vs last wk
-                        </span>
-                    </div>
-                    <p class="mt-1.5 text-xl font-extrabold font-mono text-problue">
-                        {{ number_format($weeklyHours, 1) }} hrs
-                    </p>
-                </div>
-            </div>
+                            <!-- Date Hired -->
+                            <td class="px-3 xl:px-5 py-4 text-sm text-gray-600 whitespace-nowrap">
+                                {{ $emp->date_hired ? \Carbon\Carbon::parse($emp->date_hired)->format('M d, Y') : '—' }}
+                            </td>
 
-            <!-- Single Key Operational Insight -->
-            @if(!empty($insights[0]))
-                <div class="p-3.5 rounded-xl bg-forest/5 border border-forest/15 flex items-start gap-2.5 text-xs text-charcoal">
-                    <span class="w-2 h-2 rounded-full bg-forest mt-1.5 shrink-0"></span>
-                    <p class="leading-relaxed">
-                        <strong class="text-forest">Key Note:</strong> {{ $insights[0]['text'] }}
-                    </p>
-                </div>
-            @endif
-        </div>
+                            <!-- Centered Horizontal 3-Dots Action Dropdown -->
+                            <td class="px-2 xl:px-4 py-4 whitespace-nowrap text-center">
+                                <div x-data="{ open: false }" @keydown.escape.window="open = false" class="relative inline-flex justify-center">
+                                    <button
+                                        type="button"
+                                        @click="open = !open"
+                                        aria-label="Employee actions"
+                                        class="w-9 h-9 inline-flex items-center justify-center rounded-xl text-gray-500 hover:text-charcoal hover:bg-gray-100 focus:outline-none focus:ring-2 focus:ring-forest/30 transition cursor-pointer"
+                                    >
+                                        <svg class="w-5 h-5" fill="currentColor" viewBox="0 0 20 20">
+                                            <path d="M6 10a2 2 0 11-4 0 2 2 0 014 0zM12 10a2 2 0 11-4 0 2 2 0 014 0zM16 12a2 2 0 100-4 2 2 0 000 4z"/>
+                                        </svg>
+                                    </button>
 
-    </div>
+                                    <div
+                                        x-show="open"
+                                        x-cloak
+                                        @click.outside="open = false"
+                                        x-transition:enter="transition ease-out duration-100"
+                                        x-transition:enter-start="transform opacity-0 scale-95"
+                                        x-transition:enter-end="transform opacity-100 scale-100"
+                                        x-transition:leave="transition ease-in duration-75"
+                                        x-transition:leave-start="transform opacity-100 scale-100"
+                                        x-transition:leave-end="transform opacity-0 scale-95"
+                                        class="absolute right-0 z-40 w-48 rounded-xl bg-white shadow-lg border border-gray-200 py-1.5 text-left
+                                               {{ ($loop->remaining < 2 && $loop->count > 2) ? 'bottom-full mb-1.5 origin-bottom-right' : 'top-full mt-1.5 origin-top-right' }}"
+                                    >
+                                        @if($view === 'active')
+                                            <button
+                                                type="button"
+                                                @click="open = false; openEditModal({
+                                                    updateUrl: '{{ route('admin.employees.update', $emp->id) }}',
+                                                    full_name: {{ \Illuminate\Support\Js::from($emp->full_name) }},
+                                                    position: {{ \Illuminate\Support\Js::from($emp->position) }},
+                                                    email: {{ \Illuminate\Support\Js::from($emp->user?->email ?? ($emp->email ?? '')) }},
+                                                    contact_number: {{ \Illuminate\Support\Js::from($emp->contact_number ?? '') }},
+                                                    date_hired: '{{ $emp->date_hired ? \Carbon\Carbon::parse($emp->date_hired)->format('Y-m-d') : '' }}',
+                                                    photo_url: {{ \Illuminate\Support\Js::from($photoUrl) }},
+                                                    initials: {{ \Illuminate\Support\Js::from($initials) }}
+                                                })"
+                                                class="w-full px-4 py-2.5 text-sm font-semibold text-charcoal hover:bg-softbg flex items-center gap-2.5 cursor-pointer"
+                                            >
+                                                <svg class="w-4 h-4 text-gray-500" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+                                                    <path stroke-linecap="round" stroke-linejoin="round" d="M11 5H6a2 2 0 00-2 2v11a2 2 0 002 2h11a2 2 0 002-2v-5m-1.414-9.414a2 2 0 112.828 2.828L11.828 15H9v-2.828l8.586-8.586z"/>
+                                                </svg>
+                                                <span>Edit Details</span>
+                                            </button>
 
-</div>
+                                            <a
+                                                href="{{ route('admin.employees.id-card', $emp->id) }}"
+                                                target="_blank"
+                                                @click="open = false"
+                                                class="w-full px-4 py-2.5 text-sm font-semibold text-problue hover:bg-softbg flex items-center gap-2.5"
+                                            >
+                                                <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+                                                    <path stroke-linecap="round" stroke-linejoin="round" d="M10 6H5a2 2 0 00-2 2v9a2 2 0 002 2h14a2 2 0 002-2V8a2 2 0 00-2-2h-5m-4 0V5a2 2 0 114 0v1m-4 0a2 2 0 104 0m-5 8a2 2 0 100-4 2 2 0 000 4zm0 0c1.306 0 2.417.835 2.83 2M9 14a3.001 3.001 0 00-2.83 2M15 11h3m-3 4h2"/>
+                                                </svg>
+                                                <span>QR ID Card</span>
+                                            </a>
 
-<style>
-    .custom-scrollbar::-webkit-scrollbar { width: 6px; }
-    .custom-scrollbar::-webkit-scrollbar-track { background: #f3f4f6; border-radius: 9999px; }
-    .custom-scrollbar::-webkit-scrollbar-thumb { background: #cbd5e1; border-radius: 9999px; }
-    .custom-scrollbar::-webkit-scrollbar-thumb:hover { background: #94a3b8; }
-</style>
+                                            <div class="my-1 border-t border-gray-100"></div>
 
-<script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
-<script>
-    document.addEventListener('DOMContentLoaded', function () {
-        const trendCtx = document.getElementById('attendanceTrendChart').getContext('2d');
-        new Chart(trendCtx, {
-            type: 'bar',
-            data: {
-                labels: @json($chartLabels),
-                datasets: [
-                    {
-                        label: 'On Time / Present',
-                        data: @json($presentTrend),
-                        backgroundColor: '#166534',
-                        borderRadius: 6,
-                    },
-                    {
-                        label: 'Late',
-                        data: @json($lateTrend),
-                        backgroundColor: '#dc2626',
-                        borderRadius: 6,
-                    }
-                ]
-            },
-            options: {
-                responsive: true,
-                maintainAspectRatio: false,
-                plugins: {
-                    legend: {
-                        position: 'bottom',
-                        labels: { boxWidth: 12, font: { size: 11 } }
-                    }
-                },
-                scales: {
-                    y: { beginAtZero: true, ticks: { stepSize: 1 } }
-                }
-            }
-        });
-    });
-</script>
-@endsection
+                                            <button
+                                                type="button"
+                                                @click="open = false; openArchiveModal({
+                                                    archiveUrl: '{{ route('admin.employees.destroy', $emp->id) }}',
+                                                    full_name: {{ \Illuminate\Support\Js::from($emp->full_name) }},
+                                                    position: {{ \Illuminate\Support\Js::from($emp->position) }},
+                                                    qr_code: {{ \Illuminate\Support\Js::from($emp->qr_code) }}
+                                                })"
+                                                class="w-full px-4 py-2.5 text-sm font-semibold text-alertred hover:bg-alertred/10 flex items-center gap-2.5 cursor-pointer"
+                                            >
+                                                <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+                                                    <path stroke-linecap="round" stroke-linejoin="round" d="M5 8h14M5 8a2 2 0 110-4h14a2 2 0 110 4M5 8v10a2 2 0 002 2h10a2 2 0 002-2V8m-9 4h4"/>
 yushie@Samsung:/opt/lampp/htdocs/wangjeetime$ 

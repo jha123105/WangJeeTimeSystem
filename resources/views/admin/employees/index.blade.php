@@ -33,7 +33,7 @@
     };
 @endphp
 
-<div x-data="employeeManager()" class="space-y-4 sm:space-y-5">
+<div x-data="employeeManager()" class="space-y-4 sm:space-y-5 min-w-0">
 
     <!-- Flash Banners -->
     @if(session('success'))
@@ -322,17 +322,17 @@
             @endforelse
         </div>
 
-        <!-- DESKTOP VIEW: STREAMLINED 6-COLUMN EMPLOYEES TABLE -->
+        <!-- DESKTOP VIEW: STREAMLINED 6-COLUMN EMPLOYEES TABLE (FITS 100% WIDTH) -->
         <div class="hidden lg:block overflow-visible">
-            <table class="w-full text-left border-collapse">
+            <table class="w-full table-fixed text-left border-collapse">
                 <thead>
                     <tr class="bg-gray-50 border-b border-gray-200 text-xs uppercase tracking-wider text-gray-600 font-bold">
-                        <th class="px-5 py-4">Employee</th>
-                        <th class="px-5 py-4">Role &amp; Login</th>
-                        <th class="px-5 py-4">QR Code</th>
-                        <th class="px-5 py-4">6-Digit PIN</th>
-                        <th class="px-5 py-4">Date Hired</th>
-                        <th class="px-4 py-4 text-center w-24">Actions</th>
+                        <th class="w-[26%] px-3.5 xl:px-5 py-4 rounded-tl-2xl">Employee</th>
+                        <th class="w-[24%] px-3.5 xl:px-5 py-4">Role &amp; Login</th>
+                        <th class="w-[17%] px-3 xl:px-5 py-4">QR Code</th>
+                        <th class="w-[13%] px-3 xl:px-5 py-4">6-Digit PIN</th>
+                        <th class="w-[12%] px-3 xl:px-5 py-4">Date Hired</th>
+                        <th class="w-[8%] px-2 xl:px-4 py-4 text-center rounded-tr-2xl">Actions</th>
                     </tr>
                 </thead>
                 <tbody class="divide-y divide-gray-100 text-sm text-charcoal">
@@ -340,9 +340,9 @@
                         @php [$photoUrl, $initials] = $resolveAvatar($emp); @endphp
                         <tr x-data="{ showQr: false, showPin: false }" class="hover:bg-softbg/60 transition">
                             <!-- Employee Avatar, Name & Contact -->
-                            <td class="px-5 py-4 whitespace-nowrap">
-                                <div class="flex items-center gap-3.5">
-                                    <div class="relative w-11 h-11 rounded-full bg-forest/15 text-forest font-extrabold text-sm flex items-center justify-center shrink-0 overflow-hidden border border-forest/20">
+                            <td class="px-3.5 xl:px-5 py-4">
+                                <div class="flex items-center gap-3 min-w-0">
+                                    <div class="relative w-10 h-10 rounded-full bg-forest/15 text-forest font-extrabold text-sm flex items-center justify-center shrink-0 overflow-hidden border border-forest/20">
                                         <span>{{ $initials }}</span>
                                         @if($photoUrl)
                                             <img
@@ -354,33 +354,37 @@
                                         @endif
                                     </div>
 
-                                    <div>
-                                        <p class="text-base font-bold text-charcoal leading-snug">{{ $emp->full_name }}</p>
+                                    <div class="min-w-0 flex-1">
+                                        <p class="text-base font-bold text-charcoal leading-snug truncate" title="{{ $emp->full_name }}">
+                                            {{ $emp->full_name }}
+                                        </p>
                                         @if($emp->contact_number)
-                                            <p class="text-sm text-gray-500 mt-0.5">{{ $emp->contact_number }}</p>
+                                            <p class="text-sm text-gray-500 mt-0.5 truncate">{{ $emp->contact_number }}</p>
                                         @endif
                                     </div>
                                 </div>
                             </td>
 
                             <!-- Position & Portal Login Email -->
-                            <td class="px-5 py-4">
-                                <p class="text-sm font-semibold text-charcoal">{{ $emp->position }}</p>
-                                <p class="text-sm text-problue font-medium mt-0.5">
+                            <td class="px-3.5 xl:px-5 py-4">
+                                <p class="text-sm font-semibold text-charcoal truncate" title="{{ $emp->position }}">
+                                    {{ $emp->position }}
+                                </p>
+                                <p class="text-sm text-problue font-medium mt-0.5 truncate" title="{{ $emp->user?->email ?? ($emp->email ?? '—') }}">
                                     {{ $emp->user?->email ?? ($emp->email ?? '—') }}
                                 </p>
                             </td>
 
                             <!-- QR Code Cell (Hidden by Default + Eye Toggle) -->
-                            <td class="px-5 py-4 font-mono text-sm font-semibold whitespace-nowrap">
-                                <div class="inline-flex items-center gap-2 px-3 py-1.5 rounded-lg bg-softbg border border-gray-200">
-                                    <span x-text="showQr ? {{ \Illuminate\Support\Js::from($emp->qr_code) }} : '••••••••'">••••••••</span>
+                            <td class="px-3 xl:px-5 py-4 font-mono text-sm font-semibold whitespace-nowrap">
+                                <div class="inline-flex items-center gap-1.5 px-2.5 py-1.5 rounded-lg bg-softbg border border-gray-200 max-w-full">
+                                    <span class="truncate" x-text="showQr ? {{ \Illuminate\Support\Js::from($emp->qr_code) }} : '••••••••'">••••••••</span>
                                     <button
                                         type="button"
                                         @click="showQr = !showQr"
                                         :title="showQr ? 'Hide QR Code' : 'Show QR Code'"
                                         :aria-label="showQr ? 'Hide QR Code' : 'Show QR Code'"
-                                        class="text-gray-500 hover:text-charcoal transition cursor-pointer"
+                                        class="text-gray-500 hover:text-charcoal transition cursor-pointer shrink-0"
                                     >
                                         <svg x-show="!showQr" class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
                                             <path stroke-linecap="round" stroke-linejoin="round" d="M15 12a3 3 0 11-6 0 3 3 0 016 0z"/>
@@ -394,15 +398,15 @@
                             </td>
 
                             <!-- 6-Digit PIN Cell (Hidden by Default + Eye Toggle) -->
-                            <td class="px-5 py-4 font-mono text-sm font-bold text-forest whitespace-nowrap">
-                                <div class="inline-flex items-center gap-2 px-3 py-1.5 rounded-lg bg-success/10 border border-forest/15">
+                            <td class="px-3 xl:px-5 py-4 font-mono text-sm font-bold text-forest whitespace-nowrap">
+                                <div class="inline-flex items-center gap-1.5 px-2.5 py-1.5 rounded-lg bg-success/10 border border-forest/15">
                                     <span x-text="showPin ? {{ \Illuminate\Support\Js::from($emp->pin_code) }} : '••••••'">••••••</span>
                                     <button
                                         type="button"
                                         @click="showPin = !showPin"
                                         :title="showPin ? 'Hide 6-Digit PIN' : 'Show 6-Digit PIN'"
                                         :aria-label="showPin ? 'Hide 6-Digit PIN' : 'Show 6-Digit PIN'"
-                                        class="text-forest/70 hover:text-forest transition cursor-pointer"
+                                        class="text-forest/70 hover:text-forest transition cursor-pointer shrink-0"
                                     >
                                         <svg x-show="!showPin" class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
                                             <path stroke-linecap="round" stroke-linejoin="round" d="M15 12a3 3 0 11-6 0 3 3 0 016 0z"/>
@@ -416,20 +420,20 @@
                             </td>
 
                             <!-- Date Hired -->
-                            <td class="px-5 py-4 text-sm text-gray-600 whitespace-nowrap">
+                            <td class="px-3 xl:px-5 py-4 text-sm text-gray-600 whitespace-nowrap">
                                 {{ $emp->date_hired ? \Carbon\Carbon::parse($emp->date_hired)->format('M d, Y') : '—' }}
                             </td>
 
                             <!-- Centered Horizontal 3-Dots Action Dropdown -->
-                            <td class="px-4 py-4 whitespace-nowrap text-center">
+                            <td class="px-2 xl:px-4 py-4 whitespace-nowrap text-center">
                                 <div x-data="{ open: false }" @keydown.escape.window="open = false" class="relative inline-flex justify-center">
                                     <button
                                         type="button"
                                         @click="open = !open"
                                         aria-label="Employee actions"
-                                        class="w-10 h-10 inline-flex items-center justify-center rounded-xl text-gray-500 hover:text-charcoal hover:bg-gray-100 focus:outline-none focus:ring-2 focus:ring-forest/30 transition cursor-pointer"
+                                        class="w-9 h-9 inline-flex items-center justify-center rounded-xl text-gray-500 hover:text-charcoal hover:bg-gray-100 focus:outline-none focus:ring-2 focus:ring-forest/30 transition cursor-pointer"
                                     >
-                                        <svg class="w-6 h-6" fill="currentColor" viewBox="0 0 20 20">
+                                        <svg class="w-5 h-5" fill="currentColor" viewBox="0 0 20 20">
                                             <path d="M6 10a2 2 0 11-4 0 2 2 0 014 0zM12 10a2 2 0 11-4 0 2 2 0 014 0zM16 12a2 2 0 100-4 2 2 0 000 4z"/>
                                         </svg>
                                     </button>

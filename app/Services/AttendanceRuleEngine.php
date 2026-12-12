@@ -50,9 +50,14 @@ class AttendanceRuleEngine
             $exists = Attendance::where('employee_id', $employee->id)
                 ->where(function ($q) use ($today, $dateCol) {
                     $q->whereDate($dateCol, $today);
-                    if ($dateCol !== 'created_at') {
+                    if ($dateCol === 'time_in') {
                         $q->orWhere(function ($sub) use ($today) {
                             $sub->whereNull('time_in')
+                                ->whereDate('created_at', $today);
+                        });
+                    } else {
+                        $q->orWhere(function ($sub) use ($today, $dateCol) {
+                            $sub->whereNull($dateCol)
                                 ->whereDate('created_at', $today);
                         });
                     }

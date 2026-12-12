@@ -6,6 +6,7 @@ use App\Http\Controllers\Controller;
 use App\Models\Attendance;
 use App\Models\Employee;
 use App\Models\Schedule;
+use App\Services\AttendanceRuleEngine;
 use Carbon\Carbon;
 
 class DashboardController extends Controller
@@ -24,16 +25,20 @@ class DashboardController extends Controller
         $lastWeekStart = $now->copy()->subWeek()->startOfWeek()->toDateString();
         $lastWeekEnd   = $now->copy()->subWeek()->endOfWeek()->toDateString();
 
-        $totalEmployees = Employee::count();
+        $totalEmployees     = Employee::count();
+        $gracePeriodMinutes = AttendanceRuleEngine::getSettingInt(
+            ['default_grace_period', 'grace_period_minutes', 'grace_period'],
+            15
+        );
 
         // =====================================================================
         // TODAY'S ATTENDANCE METRICS
         // =====================================================================
         $todayLogs = Attendance::whereDate('date', $today)->get();
 
-        $onTimeToday      = $todayLogs->whereIn('status', ['present', 'unscheduled'])->count();
-        $unscheduledToday = $todayLogs->where('status', 'unscheduled')->count();
-        $undertimeToday   = $todayLogs->where('status', 'undertime')->count();
+        $onTimeToday       = $todayLogs->whereIn('status', ['present', 'unscheduled'])->count();
+        $unscheduledToday  = $todayLogs->where('status', 'unscheduled')->count();
+        $undertimeToday    = $todayLogs->where('status', 'undertime')->count();
         $totalPresentToday = $todayLogs->whereIn('status', ['present', 'unscheduled', 'late', 'undertime'])->count();
 
         // Currently on floor (clocked in, not yet timed out) vs completed shift
@@ -141,7 +146,7 @@ class DashboardController extends Controller
                     'today'     => $totalPresentToday,
                     'yesterday' => $totalPresentYesterday,
                     'diff'      => $totalPresentToday - $totalPresentYesterday,
-                    'positive'  => 'up', // higher is better
+                    'positive'  => 'up',
                     'unit'      => 'staff',
                 ],
                 [
@@ -157,7 +162,7 @@ class DashboardController extends Controller
                     'today'     => $lateToday,
                     'yesterday' => $lateYesterday,
                     'diff'      => $lateToday - $lateYesterday,
-                    'positive'  => 'down', // lower is better
+                    'positive'  => 'down',
                     'unit'      => 'staff',
                 ],
                 [
@@ -165,7 +170,7 @@ class DashboardController extends Controller
                     'today'     => $absentToday,
                     'yesterday' => $absentYesterday,
                     'diff'      => $absentToday - $absentYesterday,
-                    'positive'  => 'down', // lower is better
+                    'positive'  => 'down',
                     'unit'      => 'staff',
                 ],
             ],
@@ -189,53 +194,56 @@ class DashboardController extends Controller
             ? min(100, (int) round(($totalPresentToday / $scheduledTodayCount) * 100))
             : ($totalPresentToday > 0 ? 100 : 0);
 
+        $absentRate = $scheduledTodayCount > 0
+            ? min(100, (int) round(($absentToday / $scheduledTodayCount) * 100))
+            : 0;
+
         // Dynamic Operational Insights
         $insights = [];
+
+        if ($totalPresentToday > 0) {
+            $insights[] = [
+                'type' => $punctualityRate >= 90 ? 'positive' : 'warning',
+                'text' => "{$punctualityRate}% punctuality rate today ({$onTimeToday} on-time out of {$totalPresentToday} clocked-in staff).",
+            ];
+        } elseif ($scheduledTodayCount === 0) {
+            $insights[] = [
+                'type' => 'neutral',
+                'text' => "No fixed shifts are scheduled for {$todayName}; any staff who scan in are logged penalty-free.",
+            ];
+        } else {
+            $insights[] = [
+                'type' => 'neutral',
+                'text' => "{$scheduledTodayCount} staff scheduled for {$todayName}; awaiting first Time-In scans.",
+            ];
+        }
 
         $presentDelta = $totalPresentToday - $totalPresentYesterday;
         if ($presentDelta > 0) {
             $insights[] = [
                 'type' => 'positive',
-                'text' => "Attendance is up by {$presentDelta} staff compared to yesterday ({$totalPresentToday} vs. {$totalPresentYesterday} clocked in).",
+                'text' => "Turnout is up by {$presentDelta} staff vs. yesterday ({$totalPresentToday} vs. {$totalPresentYesterday} clocked in).",
             ];
         } elseif ($presentDelta < 0) {
             $absDelta = abs($presentDelta);
             $insights[] = [
                 'type' => 'warning',
-                'text' => "Attendance is down by {$absDelta} staff compared to yesterday ({$totalPresentToday} vs. {$totalPresentYesterday} clocked in).",
+                'text' => "Turnout is down by {$absDelta} staff vs. yesterday ({$totalPresentToday} vs. {$totalPresentYesterday} clocked in).",
+            ];
+        } elseif ($onDutyNowCount > 0) {
+            $insights[] = [
+                'type' => 'info',
+                'text' => "{$onDutyNowCount} staff currently on duty on the floor; {$completedShiftCount} have completed their shift.",
+            ];
+        } elseif ($unscheduledToday > 0) {
+            $insights[] = [
+                'type' => 'info',
+                'text' => "{$unscheduledToday} employee(s) reported under unscheduled duty today (penalty-free).",
             ];
         } else {
             $insights[] = [
                 'type' => 'neutral',
                 'text' => "Total attendance matches yesterday's headcount ({$totalPresentToday} staff clocked in).",
-            ];
-        }
-
-        if ($totalPresentToday > 0) {
-            $insights[] = [
-                'type' => $punctualityRate >= 90 ? 'positive' : 'warning',
-                'text' => "{$punctualityRate}% punctuality rate today ({$onTimeToday} on-time out of {$totalPresentToday} clocked-in employees).",
-            ];
-        }
-
-        if ($onDutyNowCount > 0) {
-            $insights[] = [
-                'type' => 'info',
-                'text' => "{$onDutyNowCount} staff currently on duty on the floor; {$completedShiftCount} have already timed out.",
-            ];
-        }
-
-        if ($unscheduledToday > 0) {
-            $insights[] = [
-                'type' => 'info',
-                'text' => "{$unscheduledToday} employee(s) reported under flexible / unscheduled verbal duty today (penalty-free).",
-            ];
-        }
-
-        if ($scheduledTodayCount === 0 && $totalPresentToday === 0) {
-            $insights[] = [
-                'type' => 'neutral',
-                'text' => "No fixed shifts are scheduled for {$todayName}. Any staff who scan in will be logged penalty-free.",
             ];
         }
 
@@ -259,6 +267,7 @@ class DashboardController extends Controller
 
         return view('admin.dashboard', compact(
             'totalEmployees',
+            'gracePeriodMinutes',
             'presentToday',
             'onTimeToday',
             'unscheduledToday',
@@ -269,6 +278,7 @@ class DashboardController extends Controller
             'scheduledTodayCount',
             'lateToday',
             'absentToday',
+            'absentRate',
             'weeklyHours',
             'lastWeekHours',
             'weeklyHoursDiff',

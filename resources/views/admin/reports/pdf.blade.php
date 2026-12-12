@@ -18,7 +18,8 @@
     <h2>Wangjee Agribiotech — Attendance Report</h2>
     <div class="meta">
         Period: <strong>{{ $startDate }}</strong> to <strong>{{ $endDate }}</strong>
-        @if($status) | Status: <strong>{{ strtoupper($status) }}</strong> @endif
+        @if(!empty($status)) | Status: <strong>{{ strtoupper($status) }}</strong> @endif
+        @if(!empty($search)) | Filter: <strong>{{ $search }}</strong> @endif
         | Generated: {{ now()->format('M d, Y h:i A') }}
     </div>
 
@@ -26,6 +27,7 @@
         <span>Total Logs: {{ $summary['total_logs'] }}</span>
         <span>On Time: {{ $summary['present'] }}</span>
         <span>Late: {{ $summary['late'] }}</span>
+        <span>Absent: {{ $summary['absent'] ?? 0 }}</span>
         <span>Total Hours: {{ number_format($summary['total_hours'], 2) }} hrs</span>
     </div>
 
@@ -44,15 +46,27 @@
         </thead>
         <tbody>
             @forelse($logs as $log)
+                @php
+                    $st = strtolower((string) ($log->status ?? ''));
+                    $statusLabel = match ($st) {
+                        'present'     => 'ON TIME',
+                        'unscheduled' => 'UNSCHEDULED',
+                        ''            => '-',
+                        default       => strtoupper($st),
+                    };
+                    if (($log->undertime_minutes ?? 0) > 0) {
+                        $statusLabel .= ' (-' . $log->undertime_minutes . 'm UT)';
+                    }
+                @endphp
                 <tr>
                     <td>{{ $log->employee->full_name ?? 'N/A' }}</td>
                     <td>{{ $log->employee->position ?? 'N/A' }}</td>
-                    <td>{{ $log->date->format('Y-m-d') }}</td>
-                    <td>{{ $log->time_in ? $log->time_in->format('h:i:s A') : '-' }}</td>
-                    <td>{{ $log->time_out ? $log->time_out->format('h:i:s A') : '-' }}</td>
-                    <td>{{ number_format((float) $log->total_hours, 2) }}</td>
-                    <td>{{ strtoupper($log->method) }}</td>
-                    <td>{{ $log->status === 'present' ? 'ON TIME' : strtoupper($log->status) }}</td>
+                    <td>{{ $log->date ? \Carbon\Carbon::parse($log->date)->format('Y-m-d') : '-' }}</td>
+                    <td>{{ $log->time_in ? \Carbon\Carbon::parse($log->time_in)->format('h:i:s A') : '-' }}</td>
+                    <td>{{ $log->time_out ? \Carbon\Carbon::parse($log->time_out)->format('h:i:s A') : '-' }}</td>
+                    <td>{{ number_format((float) ($log->total_hours ?? 0), 2) }}</td>
+                    <td>{{ $log->method ? strtoupper((string) $log->method) : '-' }}</td>
+                    <td>{{ $statusLabel }}</td>
                 </tr>
             @empty
                 <tr>

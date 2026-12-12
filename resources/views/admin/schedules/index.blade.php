@@ -54,7 +54,7 @@
     todayName: '{{ $todayIsOperating ? $todayName : 'Monday' }}',
     tomorrowName: '{{ $tomorrowIsOperating ? $tomorrowName : 'Monday' }}',
     defaultDispatchDays: {{ \Illuminate\Support\Js::from($defaultDispatchDays) }}
-})" class="space-y-4 sm:space-y-5">
+})" class="space-y-4 sm:space-y-5 min-w-0">
 
     <!-- Flash Banners -->
     @if(session('success'))
@@ -397,23 +397,23 @@
             @endforelse
         </div>
 
-        <!-- DESKTOP VIEW: 6-DAY WEEKLY SCHEDULE TABLE (MON–SAT) -->
-        <div class="hidden lg:block overflow-x-auto">
-            <table class="w-full text-left border-collapse">
+        <!-- DESKTOP VIEW: 6-DAY WEEKLY SCHEDULE TABLE (MON–SAT, FITS 100% WIDTH) -->
+        <div class="hidden lg:block overflow-visible">
+            <table class="w-full table-fixed text-left border-collapse">
                 <thead>
                     <tr class="bg-gray-50 border-b border-gray-200 text-xs uppercase tracking-wider text-gray-600 font-bold">
-                        <th class="px-5 py-4 min-w-[230px]">Employee</th>
+                        <th class="w-[22%] px-3.5 xl:px-5 py-4 rounded-tl-2xl">Employee</th>
                         @foreach($weekDaysMeta as $meta)
-                            <th class="px-3.5 py-4 text-center min-w-[155px] {{ $meta['is_today'] ? 'bg-forest/10 text-forest' : '' }}">
+                            <th class="w-[11.7%] px-1.5 xl:px-2.5 py-4 text-center {{ $meta['is_today'] ? 'bg-forest/10 text-forest' : '' }}">
                                 <div class="flex flex-col items-center gap-0.5">
                                     <span class="text-sm font-extrabold">{{ $meta['short'] }}</span>
                                     <span class="text-xs font-mono font-normal {{ $meta['is_today'] ? 'text-forest font-bold' : 'text-gray-500' }}">
-                                        {{ $meta['date_label'] }} {{ $meta['is_today'] ? '• Today' : '' }}
+                                        {{ $meta['date_label'] }}
                                     </span>
                                 </div>
                             </th>
                         @endforeach
-                        <th class="px-4 py-4 text-center w-24">Actions</th>
+                        <th class="w-[7.8%] px-2 xl:px-4 py-4 text-center rounded-tr-2xl">Actions</th>
                     </tr>
                 </thead>
                 <tbody class="divide-y divide-gray-100 text-sm text-charcoal">
@@ -432,9 +432,13 @@
                         @endphp
                         <tr class="hover:bg-softbg/50 transition">
                             <!-- Employee Name & Position -->
-                            <td class="px-5 py-4">
-                                <p class="text-base font-bold text-charcoal leading-snug">{{ $emp->full_name }}</p>
-                                <p class="text-sm text-gray-500 mt-0.5">{{ $emp->position }}</p>
+                            <td class="px-3.5 xl:px-5 py-3.5">
+                                <p class="text-base font-bold text-charcoal leading-snug truncate" title="{{ $emp->full_name }}">
+                                    {{ $emp->full_name }}
+                                </p>
+                                <p class="text-sm text-gray-500 mt-0.5 truncate" title="{{ $emp->position }}">
+                                    {{ $emp->position }}
+                                </p>
                             </td>
 
                             <!-- Monday to Saturday Cells -->
@@ -443,7 +447,7 @@
                                     $day  = $meta['name'];
                                     $slot = $empSchedules->get(strtolower($day));
                                 @endphp
-                                <td class="px-3 py-3.5 text-center {{ $meta['is_today'] ? 'bg-forest/[0.03]' : '' }}">
+                                <td class="px-1.5 xl:px-2.5 py-3 text-center {{ $meta['is_today'] ? 'bg-forest/[0.03]' : '' }}">
                                     <button
                                         type="button"
                                         @click="openCellModal({
@@ -456,36 +460,36 @@
                                             end_time: '{{ $slot ? \Carbon\Carbon::parse($slot->end_time)->format('H:i') : '16:30' }}',
                                             grace_period_minutes: {{ (int) ($slot?->grace_period_minutes ?? 15) }}
                                         })"
-                                        class="group w-full min-h-[64px] px-3.5 py-3 rounded-xl border flex flex-col items-center justify-center text-center transition cursor-pointer
+                                        class="group w-full min-h-[60px] px-1.5 xl:px-2.5 py-2.5 rounded-xl border flex flex-col items-center justify-center text-center transition cursor-pointer
                                         {{ $slot
                                             ? 'bg-forest/10 border-forest/25 hover:bg-forest/20 text-charcoal'
                                             : 'bg-gray-50/70 border-gray-200/80 hover:border-problue/40 hover:bg-problue/5 text-gray-400 hover:text-problue' }}"
                                     >
                                         @if($slot)
-                                            <span class="block font-mono text-sm font-extrabold text-forest leading-tight">
+                                            <span class="block font-mono text-sm font-extrabold text-forest leading-tight whitespace-nowrap">
                                                 {{ \Carbon\Carbon::parse($slot->start_time)->format('g:i A') }}
                                             </span>
-                                            <span class="block font-mono text-sm font-semibold text-gray-600 leading-tight mt-0.5">
+                                            <span class="block font-mono text-sm font-semibold text-gray-600 leading-tight mt-0.5 whitespace-nowrap">
                                                 {{ \Carbon\Carbon::parse($slot->end_time)->format('g:i A') }}
                                             </span>
                                         @else
                                             <span class="block text-sm font-semibold group-hover:hidden">&mdash;</span>
-                                            <span class="hidden group-hover:block text-sm font-bold">+ Assign</span>
+                                            <span class="hidden group-hover:block text-xs xl:text-sm font-bold">+ Assign</span>
                                         @endif
                                     </button>
                                 </td>
                             @endforeach
 
                             <!-- Centered Row Actions 3-Dots -->
-                            <td class="px-4 py-4 text-center">
+                            <td class="px-2 xl:px-4 py-3.5 text-center">
                                 <div x-data="{ open: false }" @keydown.escape.window="open = false" class="relative inline-flex justify-center">
                                     <button
                                         type="button"
                                         @click="open = !open"
                                         aria-label="Row schedule actions"
-                                        class="w-10 h-10 inline-flex items-center justify-center rounded-xl text-gray-500 hover:text-charcoal hover:bg-gray-100 transition cursor-pointer"
+                                        class="w-9 h-9 inline-flex items-center justify-center rounded-xl text-gray-500 hover:text-charcoal hover:bg-gray-100 transition cursor-pointer"
                                     >
-                                        <svg class="w-6 h-6" fill="currentColor" viewBox="0 0 20 20">
+                                        <svg class="w-5 h-5" fill="currentColor" viewBox="0 0 20 20">
                                             <path d="M6 10a2 2 0 11-4 0 2 2 0 014 0zM12 10a2 2 0 11-4 0 2 2 0 014 0zM16 12a2 2 0 100-4 2 2 0 000 4z"/>
                                         </svg>
                                     </button>
