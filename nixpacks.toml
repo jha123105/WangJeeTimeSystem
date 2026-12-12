@@ -1,14 +1,12 @@
 [variables]
 NIXPACKS_PHP_ROOT_DIR = "/app/public"
 NIXPACKS_PHP_FALLBACK_PATH = "/index.php"
-
-[phases.setup]
-nixPkgs = ["...", "nodejs_22"]
+NIXPACKS_NODE_VERSION = "22"
 
 [phases.build]
 cmds = [
     "composer install --no-dev --optimize-autoloader --no-interaction",
-    "npm ci",
+    "npm install --no-audit --no-fund",
     "npm run build",
     "php artisan view:cache"
 ]
