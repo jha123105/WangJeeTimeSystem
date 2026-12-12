@@ -23,6 +23,11 @@
             }
         }
     </script>
+    <link rel="manifest" href="/manifest.json">
+    <meta name="theme-color" content="#2E7D32">
+    <link rel="icon" type="image/svg+xml" href="{{ asset('wja-icon.svg') }}">
+    <link rel="icon" type="image/png" sizes="192x192" href="{{ asset('icon-192.png') }}">
+    <link rel="apple-touch-icon" href="{{ asset('icon-192.png') }}">
 </head>
 <body class="bg-softbg text-charcoal min-h-screen flex items-center justify-center p-4 sm:p-6">
 

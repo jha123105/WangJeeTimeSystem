@@ -32,10 +32,12 @@ class AttendanceController extends Controller
         }]);
 
         // Date / Range Filter
-        if ($date !== '') {
+        if ($date !== '' && $date !== $today->toDateString()) {
             $range = 'custom';
             $query->whereDate($dateCol, $date);
-        } elseif ($range === 'today') {
+        } elseif ($date === $today->toDateString() || $range === 'today') {
+            $range = 'today';
+            $date  = '';
             $query->where(function ($q) use ($today, $dateCol) {
                 $q->whereDate($dateCol, $today);
                 if ($dateCol !== 'created_at') {
@@ -85,6 +87,32 @@ class AttendanceController extends Controller
             'search',
             'date'
         ));
+    }
+
+
+    public function kiosk()
+    {
+        AttendanceRuleEngine::syncTodayAutoAbsents();
+
+        $companyName = 'Wangjee Agribiotech';
+        if (class_exists(\App\Models\Setting::class) && Schema::hasTable('settings')) {
+            $companyName = \App\Models\Setting::getValue('company_name', 'Wangjee Agribiotech') ?? 'Wangjee Agribiotech';
+        }
+
+        $today   = Carbon::today();
+        $dateCol = Schema::hasColumn('attendances', 'date') ? 'date' : 'time_in';
+
+        $recentLogs = Attendance::with(['employee' => function ($q) {
+                $q->withTrashed();
+            }])
+            ->whereDate($dateCol, $today)
+            ->whereNotNull('time_in')
+            ->orderByDesc('updated_at')
+            ->orderByDesc('id')
+            ->limit(10)
+            ->get();
+
+        return view('admin.attendance.kiosk', compact('companyName', 'recentLogs'));
     }
 
     public function log(Request $request)
@@ -321,6 +349,10 @@ class AttendanceController extends Controller
 
     private function respond(Request $request, bool $success, string $message, $attendance = null)
     {
+        if ($attendance && method_exists($attendance, 'loadMissing')) {
+            $attendance->loadMissing(['employee' => fn ($q) => $q->withTrashed()]);
+        }
+
         if ($request->expectsJson() || $request->ajax()) {
             return response()->json([
                 'success'    => $success,

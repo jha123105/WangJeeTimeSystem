@@ -43,31 +43,45 @@
         </div>
     @endif
 
-    <!-- SLIM TERMINAL LAUNCH BAR -->
-    <div class="bg-white rounded-2xl shadow-sm border border-gray-200 px-4 py-3.5 sm:px-5 sm:py-4 flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3">
-        <div class="flex items-center gap-3">
-            <div class="w-9 h-9 rounded-xl bg-forest/10 text-forest flex items-center justify-center shrink-0">
-                <svg class="w-5 h-5" fill="none" stroke="currentColor" stroke-width="2.2" viewBox="0 0 24 24">
+    <!-- TIMEKEEPING KIOSK LAUNCH BAR -->
+    <div class="bg-white rounded-2xl shadow-sm border border-gray-200 px-5 py-4 sm:px-6 sm:py-5 flex flex-col lg:flex-row lg:items-center lg:justify-between gap-4">
+        <div class="flex items-center gap-3.5">
+            <div class="w-11 h-11 rounded-xl bg-forest/10 text-forest flex items-center justify-center shrink-0">
+                <svg class="w-6 h-6" fill="none" stroke="currentColor" stroke-width="2.2" viewBox="0 0 24 24">
                     <path stroke-linecap="round" stroke-linejoin="round" d="M12 4v1m6 11h2m-6 0h-2v4m0-11v3m0 0h.01M12 12h4.01M16 20h4M4 12h4m12 0h.01M5 8h2a1 1 0 001-1V5a1 1 0 00-1-1H5a1 1 0 00-1 1v2a1 1 0 001 1zm12 0h2a1 1 0 001-1V5a1 1 0 00-1-1h-2a1 1 0 00-1 1v2a1 1 0 001 1zM5 20h2a1 1 0 001-1v-2a1 1 0 00-1-1H5a1 1 0 00-1 1v2a1 1 0 001 1z"/>
                 </svg>
             </div>
             <div>
-                <h3 class="text-sm sm:text-base font-bold text-charcoal leading-tight">Timekeeping Kiosk</h3>
-                <p class="text-xs text-gray-500">Record Time In &amp; Time Out via QR badge or 6-digit PIN.</p>
+                <h3 class="text-base sm:text-lg font-bold text-charcoal leading-tight">Timekeeping Kiosk</h3>
+                <p class="text-xs sm:text-sm text-gray-500 mt-0.5">Launch dedicated Kiosk display in a new tab for a second monitor, or use Quick Scan here.</p>
             </div>
         </div>
 
-        <button
-            type="button"
-            onclick="openScannerModal()"
-            class="w-full sm:w-auto inline-flex items-center justify-center gap-2 px-4 py-2.5 bg-forest hover:bg-forest-dark text-white text-xs sm:text-sm font-bold rounded-xl shadow-xs transition cursor-pointer shrink-0"
-        >
-            <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2.2" viewBox="0 0 24 24">
-                <path stroke-linecap="round" stroke-linejoin="round" d="M3 9a2 2 0 012-2h.93a2 2 0 001.664-.89l.812-1.22A2 2 0 0110.07 4h3.86a2 2 0 011.664.89l.812 1.22A2 2 0 0018.07 7H19a2 2 0 012 2v9a2 2 0 01-2 2H5a2 2 0 01-2-2V9z"/>
-                <path stroke-linecap="round" stroke-linejoin="round" d="M15 13a3 3 0 11-6 0 3 3 0 016 0z"/>
-            </svg>
-            <span>Open Scanner / PIN</span>
-        </button>
+        <div class="flex flex-col sm:flex-row items-stretch sm:items-center gap-2.5 shrink-0">
+            <a
+                href="{{ route('admin.attendance.kiosk') }}"
+                target="_blank"
+                rel="noopener"
+                class="inline-flex items-center justify-center gap-2 px-5 py-3 bg-forest hover:bg-forest-dark text-white text-sm font-bold rounded-xl shadow-xs transition cursor-pointer"
+            >
+                <svg class="w-5 h-5" fill="none" stroke="currentColor" stroke-width="2.2" viewBox="0 0 24 24">
+                    <path stroke-linecap="round" stroke-linejoin="round" d="M10 6H6a2 2 0 00-2 2v10a2 2 0 002 2h10a2 2 0 002-2v-4M14 4h6m0 0v6m0-6L10 14"/>
+                </svg>
+                <span>Open Kiosk Tab (QR + PIN)</span>
+            </a>
+
+            <button
+                type="button"
+                onclick="openScannerModal()"
+                class="inline-flex items-center justify-center gap-2 px-4 py-3 bg-softbg hover:bg-gray-200 border border-gray-300 text-charcoal text-sm font-semibold rounded-xl transition cursor-pointer"
+            >
+                <svg class="w-5 h-5 text-gray-600" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+                    <path stroke-linecap="round" stroke-linejoin="round" d="M3 9a2 2 0 012-2h.93a2 2 0 001.664-.89l.812-1.22A2 2 0 0110.07 4h3.86a2 2 0 011.664.89l.812 1.22A2 2 0 0018.07 7H19a2 2 0 012 2v9a2 2 0 01-2 2H5a2 2 0 01-2-2V9z"/>
+                    <path stroke-linecap="round" stroke-linejoin="round" d="M15 13a3 3 0 11-6 0 3 3 0 016 0z"/>
+                </svg>
+                <span>Quick Scan (Here)</span>
+            </button>
+        </div>
     </div>
 
     <!-- =================================================================== -->
@@ -253,9 +267,9 @@
                     <input
                         type="date"
                         name="date"
-                        value="{{ $date }}"
+                        value="{{ $date !== '' ? $date : ($range === 'today' ? now()->toDateString() : '') }}"
                         onchange="this.form.range.value='custom'; this.form.submit()"
-                        class="w-full sm:w-auto px-3 py-2 bg-softbg border border-gray-300 rounded-xl text-xs sm:text-sm text-charcoal focus:bg-white focus:outline-none focus:border-problue"
+                        class="w-full min-h-[38px] sm:w-auto px-3 py-2 bg-softbg border border-gray-300 rounded-xl text-xs sm:text-sm text-charcoal focus:bg-white focus:outline-none focus:border-problue"
                     >
                 </div>
 

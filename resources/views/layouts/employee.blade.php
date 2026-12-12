@@ -24,6 +24,9 @@
             }
         }
     </script>
+        <link rel="icon" type="image/svg+xml" href="{{ asset('wja-icon.svg') }}">
+    <link rel="icon" type="image/png" sizes="192x192" href="{{ asset('icon-192.png') }}">
+    <link rel="apple-touch-icon" href="{{ asset('icon-192.png') }}">
     <link rel="manifest" href="/manifest.json">
 <meta name="theme-color" content="#2E7D32">
 <script>
@@ -76,7 +79,7 @@
     <!-- Sidebar (Locked to Viewport Height) -->
     <aside
         :class="{ 'translate-x-0': sidebarOpen, '-translate-x-full': !sidebarOpen }"
-        class="fixed inset-y-0 left-0 z-40 w-64 bg-white border-r border-gray-200 flex flex-col transform -translate-x-full transition-transform duration-200 ease-in-out lg:translate-x-0 lg:sticky lg:top-0 lg:h-screen lg:shrink-0"
+        class="fixed inset-y-0 left-0 z-40 w-72 bg-white border-r border-gray-200 flex flex-col transform -translate-x-full transition-transform duration-200 ease-in-out lg:translate-x-0 lg:sticky lg:top-0 lg:h-screen lg:shrink-0"
     >
         <!-- Brand Header with WJA Sprout + Clock SVG -->
         <div class="h-16 bg-forest text-white flex items-center justify-between px-4 shrink-0 shadow-xs">
@@ -123,27 +126,27 @@
                 @php $isActive = request()->routeIs($item['route'] . '*'); @endphp
                 <a
                     href="{{ route($item['route']) }}"
-                    class="flex items-center gap-3 px-3.5 py-2.5 rounded-xl text-sm font-semibold transition
+                    class="flex items-center gap-3.5 px-4 py-3 rounded-xl text-[15px] font-semibold transition
                     {{ $isActive ? 'bg-forest text-white shadow-sm' : 'text-charcoal hover:bg-softbg hover:text-forest' }}"
                 >
                     @switch($item['icon'])
                         @case('dashboard')
-                            <svg class="w-4 h-4 shrink-0 {{ $isActive ? 'text-white' : 'text-gray-400' }}" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+                            <svg class="w-5 h-5 shrink-0 {{ $isActive ? 'text-white' : 'text-gray-400' }}" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
                                 <path stroke-linecap="round" stroke-linejoin="round" d="M3 12l2-2m0 0l7-7 7 7M5 10v10a1 1 0 001 1h3m10-11l2 2m-2-2v10a1 1 0 01-1 1h-3m-6 0a1 1 0 001-1v-4a1 1 0 011-1h2a1 1 0 011 1v4a1 1 0 001 1m-6 0h6"/>
                             </svg>
                             @break
                         @case('schedules')
-                            <svg class="w-4 h-4 shrink-0 {{ $isActive ? 'text-white' : 'text-gray-400' }}" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+                            <svg class="w-5 h-5 shrink-0 {{ $isActive ? 'text-white' : 'text-gray-400' }}" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
                                 <path stroke-linecap="round" stroke-linejoin="round" d="M8 7V3m8 4V3m-9 8h10M5 21h14a2 2 0 002-2V7a2 2 0 00-2-2H5a2 2 0 00-2 2v12a2 2 0 002 2z"/>
                             </svg>
                             @break
                         @case('attendance')
-                            <svg class="w-4 h-4 shrink-0 {{ $isActive ? 'text-white' : 'text-gray-400' }}" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+                            <svg class="w-5 h-5 shrink-0 {{ $isActive ? 'text-white' : 'text-gray-400' }}" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
                                 <path stroke-linecap="round" stroke-linejoin="round" d="M12 8v4l3 3m6-3a9 9 0 11-18 0 9 9 0 0118 0z"/>
                             </svg>
                             @break
                         @case('settings')
-                            <svg class="w-4 h-4 shrink-0 {{ $isActive ? 'text-white' : 'text-gray-400' }}" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+                            <svg class="w-5 h-5 shrink-0 {{ $isActive ? 'text-white' : 'text-gray-400' }}" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
                                 <path stroke-linecap="round" stroke-linejoin="round" d="M10.325 4.317c.426-1.756 2.924-1.756 3.35 0a1.724 1.724 0 002.573 1.066c1.543-.94 3.31.826 2.37 2.37a1.724 1.724 0 001.065 2.572c1.756.426 1.756 2.924 0 3.35a1.724 1.724 0 00-1.066 2.573c.94 1.543-.826 3.31-2.37 2.37a1.724 1.724 0 00-2.572 1.065c-.426 1.756-2.924 1.756-3.35 0a1.724 1.724 0 00-2.573-1.066c-1.543.94-3.31-.826-2.37-2.37a1.724 1.724 0 00-1.065-2.572c-1.756-.426-1.756-2.924 0-3.35a1.724 1.724 0 001.066-2.573c-.94-1.543.826-3.31 2.37-2.37.996.608 2.296.07 2.572-1.065z"/>
                                 <path stroke-linecap="round" stroke-linejoin="round" d="M15 12a3 3 0 11-6 0 3 3 0 016 0z"/>
                             </svg>
@@ -191,23 +194,24 @@
     <!-- Main Content Area -->
     <div class="flex-1 flex flex-col min-w-0">
         <!-- Top Header Bar -->
-        <header class="h-16 bg-white border-b border-gray-200 flex items-center justify-between px-4 sm:px-6 sticky top-0 z-20 shrink-0">
-            <div class="flex items-center gap-3">
+        <header class="h-14 sm:h-16 bg-white border-b border-gray-200 flex items-center justify-between gap-2 px-3.5 sm:px-6 sticky top-0 z-20 shrink-0">
+            <div class="flex items-center gap-2 sm:gap-3 min-w-0">
                 <button
                     type="button"
                     @click="sidebarOpen = true"
                     aria-label="Open navigation"
-                    class="lg:hidden p-2 rounded-lg text-charcoal hover:bg-softbg cursor-pointer"
+                    class="lg:hidden p-1.5 -ml-1 rounded-lg text-charcoal hover:bg-softbg shrink-0 cursor-pointer"
                 >
                     <svg class="w-6 h-6" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
                         <path stroke-linecap="round" stroke-linejoin="round" d="M4 6h16M4 12h16M4 18h16"/>
                     </svg>
                 </button>
-                <h2 class="text-lg font-bold text-charcoal">@yield('page-title', 'My Dashboard')</h2>
+                <h2 class="text-lg sm:text-xl font-bold text-charcoal truncate">@yield('page-title', 'My Dashboard')</h2>
             </div>
 
-            <div class="text-xs sm:text-sm text-gray-500 font-medium">
-                {{ now()->format('l, F j, Y') }}
+            <div class="text-[11px] sm:text-sm text-gray-500 font-medium shrink-0 whitespace-nowrap">
+                <span class="sm:hidden">{{ now()->format('D, M j, Y') }}</span>
+                <span class="hidden sm:inline">{{ now()->format('l, F j, Y') }}</span>
             </div>
         </header>
 

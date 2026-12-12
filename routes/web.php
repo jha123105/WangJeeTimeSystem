@@ -47,6 +47,7 @@ Route::middleware(['auth', 'role:admin'])->prefix('admin')->name('admin.')->grou
 
     // Module 4: Attendance (Admin-Only Scanner, PIN Backup & Live Log)
     Route::get('/attendance', [AttendanceController::class, 'index'])->name('attendance');
+    Route::get('/attendance/kiosk', [AttendanceController::class, 'kiosk'])->name('attendance.kiosk');
     Route::post('/attendance/log', [AttendanceController::class, 'log'])->name('attendance.log');
 
     // Module 5: Reports & Exports
@@ -64,12 +65,6 @@ Route::middleware(['auth', 'role:admin'])->prefix('admin')->name('admin.')->grou
     Route::post('/settings/general', [SettingController::class, 'updateGeneral'])->name('settings.general');
     Route::post('/settings/profile', [SettingController::class, 'updateProfile'])->name('settings.profile');
     Route::post('/settings/password', [SettingController::class, 'updatePassword'])->name('settings.password');
-
-  // Multi-Admin Management
-    Route::post('/settings/admins', [SettingController::class, 'storeAdmin'])->name('settings.admins.store');
-    Route::delete('/settings/admins/{id}/archive', [SettingController::class, 'archiveAdmin'])->name('settings.admins.archive');
-    Route::post('/settings/admins/{id}/restore', [SettingController::class, 'restoreAdmin'])->name('settings.admins.restore');
-    Route::delete('/settings/admins/{id}/force-delete', [SettingController::class, 'forceDeleteAdmin'])->name('settings.admins.force-delete');
     // Data Management: Backup & Restore
     Route::post('/settings/backup/create', [SettingController::class, 'createBackup'])->name('settings.backup.create');
     Route::get('/settings/backup/download/{filename}', [SettingController::class, 'downloadBackup'])->name('settings.backup.download');

@@ -9,7 +9,7 @@
     $adminCount     = $adminCount ?? $admins->count();
     $archivedAdmins = $archivedAdmins ?? \App\Models\User::onlyTrashed()->where('role', 'admin')->orderByDesc('deleted_at')->get();
     $backups        = $backups ?? [];
-    $activeTab      = in_array($activeTab ?? 'general', ['general', 'profile', 'admins', 'backup'], true)
+    $activeTab      = in_array($activeTab ?? 'general', ['general', 'profile', 'backup'], true)
         ? $activeTab
         : 'general';
 
@@ -23,7 +23,7 @@
         : url('/admin/settings/admins');
 @endphp
 
-<div x-data="settingsManager('{{ $activeTab }}')" class="max-w-5xl mx-auto space-y-6">
+<div x-data="settingsManager('{{ $activeTab }}')" class="w-full space-y-6">
 
     <!-- Flash Banners -->
     @if(session('success'))
@@ -57,12 +57,12 @@
 
     <!-- TOP NAVIGATION TABS -->
     <div class="bg-white rounded-2xl shadow-sm border border-gray-200 p-1.5 overflow-x-auto">
-        <nav class="flex sm:grid sm:grid-cols-4 items-center gap-1.5 min-w-max sm:min-w-0" aria-label="Settings sections">
+        <nav class="flex sm:grid sm:grid-cols-3 items-center gap-2 min-w-max sm:min-w-0" aria-label="Settings sections">
             <button
                 type="button"
                 @click="switchTab('general')"
                 :class="tab === 'general' ? 'bg-forest text-white shadow-xs' : 'text-gray-600 hover:text-charcoal hover:bg-softbg'"
-                class="px-4 py-2.5 rounded-xl text-xs sm:text-sm font-semibold transition flex items-center justify-center gap-2 cursor-pointer"
+                class="px-5 py-3 rounded-xl text-sm sm:text-base font-semibold transition flex items-center justify-center gap-2.5 cursor-pointer"
             >
                 <svg class="w-4 h-4 shrink-0" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
                     <path stroke-linecap="round" stroke-linejoin="round" d="M12 6V4m0 2a2 2 0 100 4m0-4a2 2 0 110 4m-6 8a2 2 0 100-4m0 4a2 2 0 110-4m0 4v2m0-6V4m6 6v10m6-2a2 2 0 100-4m0 4a2 2 0 110-4m0 4v2m0-6V4"/>
@@ -74,7 +74,7 @@
                 type="button"
                 @click="switchTab('profile')"
                 :class="tab === 'profile' ? 'bg-forest text-white shadow-xs' : 'text-gray-600 hover:text-charcoal hover:bg-softbg'"
-                class="px-4 py-2.5 rounded-xl text-xs sm:text-sm font-semibold transition flex items-center justify-center gap-2 cursor-pointer"
+                class="px-5 py-3 rounded-xl text-sm sm:text-base font-semibold transition flex items-center justify-center gap-2.5 cursor-pointer"
             >
                 <svg class="w-4 h-4 shrink-0" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
                     <path stroke-linecap="round" stroke-linejoin="round" d="M16 7a4 4 0 11-8 0 4 4 0 018 0zM12 14a7 7 0 00-7 7h14a7 7 0 00-7-7z"/>
@@ -82,29 +82,13 @@
                 <span>My Account</span>
             </button>
 
-            <button
-                type="button"
-                @click="switchTab('admins')"
-                :class="tab === 'admins' ? 'bg-forest text-white shadow-xs' : 'text-gray-600 hover:text-charcoal hover:bg-softbg'"
-                class="px-4 py-2.5 rounded-xl text-xs sm:text-sm font-semibold transition flex items-center justify-center gap-2 cursor-pointer"
-            >
-                <svg class="w-4 h-4 shrink-0" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
-                    <path stroke-linecap="round" stroke-linejoin="round" d="M17 20h5v-2a3 3 0 00-5.356-1.857M17 20H7m10 0v-2c0-.656-.126-1.283-.356-1.857M7 20H2v-2a3 3 0 015.356-1.857M7 20v-2c0-.656.126-1.283.356-1.857m0 0a5.002 5.002 0 019.288 0M15 7a3 3 0 11-6 0 3 3 0 016 0z"/>
-                </svg>
-                <span>Admin Accounts</span>
-                <span
-                    :class="tab === 'admins' ? 'bg-white/20 text-white' : 'bg-gray-100 text-gray-600'"
-                    class="px-2 py-0.5 rounded-full text-[11px] font-bold"
-                >
-                    {{ $adminCount }}
-                </span>
-            </button>
+            
 
             <button
                 type="button"
                 @click="switchTab('backup')"
                 :class="tab === 'backup' ? 'bg-forest text-white shadow-xs' : 'text-gray-600 hover:text-charcoal hover:bg-softbg'"
-                class="px-4 py-2.5 rounded-xl text-xs sm:text-sm font-semibold transition flex items-center justify-center gap-2 cursor-pointer"
+                class="px-5 py-3 rounded-xl text-sm sm:text-base font-semibold transition flex items-center justify-center gap-2.5 cursor-pointer"
             >
                 <svg class="w-4 h-4 shrink-0" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
                     <path stroke-linecap="round" stroke-linejoin="round" d="M4 7v10c0 2.21 3.582 4 8 4s8-1.79 8-4V7M4 7c0 2.21 3.582 4 8 4s8-1.79 8-4M4 7c0-2.21 3.582-4 8-4s8 1.79 8 4m0 5c0 2.21-3.582 4-8 4s-8-1.79-8-4"/>
@@ -164,24 +148,24 @@
 
                         <div class="space-y-4">
                             <div>
-                                <label class="block text-xs font-semibold text-charcoal mb-1.5">Company / Organization Name</label>
+                                <label class="block text-sm font-semibold text-charcoal mb-2">Company / Organization Name</label>
                                 <input
                                     type="text"
                                     name="company_name"
                                     value="{{ $companyName }}"
                                     required
                                     maxlength="120"
-                                    class="w-full px-3.5 py-2.5 bg-softbg border border-gray-300 rounded-xl text-sm text-charcoal focus:outline-none focus:border-problue focus:bg-white transition"
+                                    class="w-full px-4 py-3 bg-softbg border border-gray-300 rounded-xl text-sm sm:text-base text-charcoal focus:outline-none focus:border-problue focus:bg-white transition"
                                 >
                                 <p class="text-[11px] text-gray-400 mt-1">Appears in headers and official attendance PDF exports.</p>
                             </div>
 
                             <div>
-                                <label class="block text-xs font-semibold text-charcoal mb-1.5">System Timezone</label>
+                                <label class="block text-sm font-semibold text-charcoal mb-2">System Timezone</label>
                                 <select
                                     name="timezone"
                                     required
-                                    class="w-full px-3.5 py-2.5 bg-softbg border border-gray-300 rounded-xl text-sm text-charcoal focus:outline-none focus:border-problue focus:bg-white transition"
+                                    class="w-full px-4 py-3 bg-softbg border border-gray-300 rounded-xl text-sm sm:text-base text-charcoal focus:outline-none focus:border-problue focus:bg-white transition"
                                 >
                                     @if(!array_key_exists($timezone, $commonTimezones))
                                         <option value="{{ $timezone }}" selected>{{ $timezone }}</option>
@@ -217,7 +201,7 @@
 
                         <div class="space-y-4">
                             <div>
-                                <label class="block text-xs font-semibold text-charcoal mb-1.5">Default Late Grace Period</label>
+                                <label class="block text-sm font-semibold text-charcoal mb-2">Default Late Grace Period</label>
                                 <div class="relative">
                                     <input
                                         type="number"
@@ -236,7 +220,7 @@
                             </div>
 
                             <div>
-                                <label class="block text-xs font-semibold text-charcoal mb-1.5">Duplicate-Scan Cooldown</label>
+                                <label class="block text-sm font-semibold text-charcoal mb-2">Duplicate-Scan Cooldown</label>
                                 <div class="relative">
                                     <input
                                         type="number"
@@ -267,7 +251,7 @@
                 </div>
                 <button
                     type="submit"
-                    class="w-full sm:w-auto px-6 py-2.5 bg-forest hover:bg-forest-dark text-white text-xs sm:text-sm font-semibold rounded-xl shadow-xs transition cursor-pointer shrink-0"
+                    class="w-full sm:w-auto px-6 py-3 bg-forest text-sm sm:text-base hover:bg-forest-dark text-white text-xs sm:text-sm font-semibold rounded-xl shadow-xs transition cursor-pointer shrink-0"
                 >
                     Save System Rules
                 </button>
@@ -383,24 +367,24 @@
                 <!-- Profile Inputs -->
                 <div class="space-y-4">
                     <div>
-                        <label class="block text-xs font-semibold text-charcoal mb-1.5">Full Name</label>
+                        <label class="block text-sm font-semibold text-charcoal mb-2">Full Name</label>
                         <input
                             type="text"
                             name="name"
                             value="{{ old('name', auth()->user()->name) }}"
                             required
-                            class="w-full px-3.5 py-2.5 bg-softbg border border-gray-300 rounded-xl text-sm text-charcoal focus:outline-none focus:border-problue focus:bg-white transition"
+                            class="w-full px-4 py-3 bg-softbg border border-gray-300 rounded-xl text-sm sm:text-base text-charcoal focus:outline-none focus:border-problue focus:bg-white transition"
                         >
                     </div>
 
                     <div>
-                        <label class="block text-xs font-semibold text-charcoal mb-1.5">Login Email Address</label>
+                        <label class="block text-sm font-semibold text-charcoal mb-2">Login Email Address</label>
                         <input
                             type="email"
                             name="email"
                             value="{{ old('email', auth()->user()->email) }}"
                             required
-                            class="w-full px-3.5 py-2.5 bg-softbg border border-gray-300 rounded-xl text-sm text-charcoal focus:outline-none focus:border-problue focus:bg-white transition"
+                            class="w-full px-4 py-3 bg-softbg border border-gray-300 rounded-xl text-sm sm:text-base text-charcoal focus:outline-none focus:border-problue focus:bg-white transition"
                         >
                     </div>
                 </div>
@@ -436,7 +420,7 @@
                 <!-- Password Inputs with Inside Eye Toggles -->
                 <div class="space-y-4">
                     <div>
-                        <label class="block text-xs font-semibold text-charcoal mb-1.5">Current Password</label>
+                        <label class="block text-sm font-semibold text-charcoal mb-2">Current Password</label>
                         <div class="relative">
                             <input
                                 :type="showCurrent ? 'text' : 'password'"
@@ -465,7 +449,7 @@
 
                     <div class="grid grid-cols-1 sm:grid-cols-2 gap-4">
                         <div>
-                            <label class="block text-xs font-semibold text-charcoal mb-1.5">New Password</label>
+                            <label class="block text-sm font-semibold text-charcoal mb-2">New Password</label>
                             <div class="relative">
                                 <input
                                     :type="showNew ? 'text' : 'password'"
@@ -494,7 +478,7 @@
                         </div>
 
                         <div>
-                            <label class="block text-xs font-semibold text-charcoal mb-1.5">Confirm New Password</label>
+                            <label class="block text-sm font-semibold text-charcoal mb-2">Confirm New Password</label>
                             <div class="relative">
                                 <input
                                     :type="showConfirm ? 'text' : 'password'"
@@ -534,223 +518,6 @@
                 </button>
             </div>
         </form>
-    </div>
-
-    <!-- =================================================================== -->
-    <!-- TAB 3: ADMIN (OWNER / MANAGER) ACCOUNTS                             -->
-    <!-- =================================================================== -->
-    <div x-show="tab === 'admins'" x-cloak class="space-y-6">
-
-        <!-- Active Admins Card -->
-        <div class="bg-white rounded-2xl shadow-sm border border-gray-200 overflow-hidden">
-            <div class="p-5 sm:p-6 border-b border-gray-200 flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3">
-                <div>
-                    <h3 class="text-base font-bold text-charcoal">Admin (Owner / Manager) Accounts</h3>
-                    <p class="text-xs text-gray-500 mt-0.5">All active accounts listed here have full access to terminals, schedules, reports, and settings.</p>
-                </div>
-                <button
-                    type="button"
-                    @click="addAdminModal.open = true"
-                    class="px-4 py-2.5 bg-forest hover:bg-forest-dark text-white text-xs sm:text-sm font-semibold rounded-xl shadow-xs cursor-pointer inline-flex items-center justify-center gap-1.5 shrink-0"
-                >
-                    <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2.5" viewBox="0 0 24 24">
-                        <path stroke-linecap="round" stroke-linejoin="round" d="M12 4v16m8-8H4"/>
-                    </svg>
-                    <span>Add Admin</span>
-                </button>
-            </div>
-
-            <!-- Mobile Cards -->
-            <div class="md:hidden divide-y divide-gray-200">
-                @foreach($admins as $adm)
-                    <div class="p-4 flex items-center justify-between gap-3">
-                        <div class="flex items-center gap-3 min-w-0">
-                            <div class="relative w-9 h-9 rounded-full bg-problue/10 text-problue font-bold text-xs flex items-center justify-center shrink-0 overflow-hidden border border-gray-200">
-                                <span>{{ strtoupper(substr($adm->name, 0, 2)) }}</span>
-                                @if($adm->photo_url)
-                                    <img src="{{ $adm->photo_url }}" alt="{{ $adm->name }}" onerror="this.remove()" class="absolute inset-0 w-full h-full object-cover">
-                                @endif
-                            </div>
-                            <div class="min-w-0">
-                                <p class="font-bold text-sm text-charcoal truncate">
-                                    {{ $adm->name }}
-                                    @if($adm->id === auth()->id())
-                                        <span class="ml-1.5 px-2 py-0.5 rounded-full bg-forest/10 text-forest text-[10px] font-bold uppercase">You</span>
-                                    @endif
-                                </p>
-                                <p class="text-xs text-gray-500 truncate">{{ $adm->email }}</p>
-                            </div>
-                        </div>
-
-                        @if($adm->id !== auth()->id())
-                            <button
-                                type="button"
-                                @click="openArchiveAdminModal({
-                                    actionUrl: '{{ route('admin.settings.admins.archive', $adm->id) }}',
-                                    name: {{ \Illuminate\Support\Js::from($adm->name) }},
-                                    email: {{ \Illuminate\Support\Js::from($adm->email) }}
-                                })"
-                                class="px-3 py-1.5 rounded-lg text-xs font-semibold text-amber-700 bg-amber-50 border border-amber-200 hover:bg-amber-100 cursor-pointer shrink-0"
-                            >
-                                Archive
-                            </button>
-                        @endif
-                    </div>
-                @endforeach
-            </div>
-
-            <!-- Desktop Table -->
-            <div class="hidden md:block">
-                <table class="w-full text-left border-collapse">
-                    <thead>
-                        <tr class="bg-gray-50 border-b border-gray-200 text-xs uppercase tracking-wider text-charcoal font-bold">
-                            <th class="px-5 py-3.5">Admin Name</th>
-                            <th class="px-5 py-3.5">Login Email</th>
-                            <th class="px-5 py-3.5 text-center">Role</th>
-                            <th class="px-5 py-3.5 text-right">Actions</th>
-                        </tr>
-                    </thead>
-                    <tbody class="divide-y divide-gray-100 text-sm text-charcoal">
-                        @foreach($admins as $adm)
-                            <tr class="hover:bg-softbg/60 transition">
-                                <td class="px-5 py-3.5 font-bold">
-                                    <div class="flex items-center gap-3">
-                                        <div class="relative w-8 h-8 rounded-full bg-problue/10 text-problue font-bold text-xs flex items-center justify-center shrink-0 overflow-hidden border border-gray-200">
-                                            <span>{{ strtoupper(substr($adm->name, 0, 2)) }}</span>
-                                            @if($adm->photo_url)
-                                                <img src="{{ $adm->photo_url }}" alt="{{ $adm->name }}" onerror="this.remove()" class="absolute inset-0 w-full h-full object-cover">
-                                            @endif
-                                        </div>
-                                        <span>{{ $adm->name }}</span>
-                                        @if($adm->id === auth()->id())
-                                            <span class="px-2 py-0.5 rounded-full bg-forest/10 text-forest text-[10px] font-bold uppercase">You</span>
-                                        @endif
-                                    </div>
-                                </td>
-                                <td class="px-5 py-3.5 text-gray-600">{{ $adm->email }}</td>
-                                <td class="px-5 py-3.5 text-center">
-                                    <span class="px-2.5 py-0.5 rounded-full bg-problue/10 text-problue text-xs font-bold uppercase">Admin</span>
-                                </td>
-                                <td class="px-5 py-3.5 whitespace-nowrap text-right">
-                                    @if($adm->id === auth()->id())
-                                        <span class="text-xs text-gray-400">—</span>
-                                    @else
-                                        <button
-                                            type="button"
-                                            @click="openArchiveAdminModal({
-                                                actionUrl: '{{ route('admin.settings.admins.archive', $adm->id) }}',
-                                                name: {{ \Illuminate\Support\Js::from($adm->name) }},
-                                                email: {{ \Illuminate\Support\Js::from($adm->email) }}
-                                            })"
-                                            class="px-3 py-1.5 rounded-lg text-xs font-semibold text-amber-700 bg-amber-50 border border-amber-200 hover:bg-amber-100 transition cursor-pointer inline-flex items-center gap-1.5"
-                                        >
-                                            <svg class="w-3.5 h-3.5" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
-                                                <path stroke-linecap="round" stroke-linejoin="round" d="M5 8h14M5 8a2 2 0 110-4h14a2 2 0 110 4M5 8v10a2 2 0 002 2h10a2 2 0 002-2V8m-9 4h4"/>
-                                            </svg>
-                                            <span>Archive</span>
-                                        </button>
-                                    @endif
-                                </td>
-                            </tr>
-                        @endforeach
-                    </tbody>
-                </table>
-            </div>
-        </div>
-
-        <!-- Archived Admins Card -->
-        @if($archivedAdmins->isNotEmpty())
-            <div class="bg-white rounded-2xl shadow-sm border border-gray-200 overflow-hidden">
-                <div class="p-5 sm:p-6 border-b border-gray-200 flex items-center justify-between gap-3">
-                    <div>
-                        <div class="flex items-center gap-2">
-                            <h3 class="text-base font-bold text-charcoal">Archived Admin Accounts</h3>
-                            <span class="px-2 py-0.5 rounded-full bg-gray-100 text-gray-600 text-xs font-bold">
-                                {{ $archivedAdmins->count() }}
-                            </span>
-                        </div>
-                        <p class="text-xs text-gray-500 mt-0.5">Portal login access is suspended. Restore access or permanently delete old records.</p>
-                    </div>
-                </div>
-
-                <!-- Mobile Cards -->
-                <div class="md:hidden divide-y divide-gray-200">
-                    @foreach($archivedAdmins as $archAdm)
-                        <div class="p-4 flex items-center justify-between gap-3">
-                            <div class="min-w-0">
-                                <p class="font-bold text-sm text-charcoal truncate">{{ $archAdm->name }}</p>
-                                <p class="text-xs text-gray-500 truncate">{{ $archAdm->email }}</p>
-                                <p class="text-[11px] text-gray-400 mt-0.5">
-                                    Archived {{ $archAdm->deleted_at ? $archAdm->deleted_at->format('M d, Y h:i A') : '—' }}
-                                </p>
-                            </div>
-                            <div class="flex items-center gap-1.5 shrink-0">
-                                <form method="POST" action="{{ route('admin.settings.admins.restore', $archAdm->id) }}">
-                                    @csrf
-                                    <button type="submit" class="px-2.5 py-1.5 rounded-lg text-xs font-semibold text-forest bg-forest/10 hover:bg-forest/15 cursor-pointer">
-                                        Restore
-                                    </button>
-                                </form>
-                                <form method="POST" action="{{ route('admin.settings.admins.force-delete', $archAdm->id) }}" onsubmit="return confirm('PERMANENTLY delete archived admin {{ addslashes($archAdm->name) }}? This cannot be undone.');">
-                                    @csrf
-                                    @method('DELETE')
-                                    <button type="submit" class="px-2.5 py-1.5 rounded-lg text-xs font-semibold text-alertred bg-alertred/10 hover:bg-alertred/15 cursor-pointer">
-                                        Purge
-                                    </button>
-                                </form>
-                            </div>
-                        </div>
-                    @endforeach
-                </div>
-
-                <!-- Desktop Table -->
-                <div class="hidden md:block">
-                    <table class="w-full text-left border-collapse">
-                        <thead>
-                            <tr class="bg-gray-50 border-b border-gray-200 text-xs uppercase tracking-wider text-charcoal font-bold">
-                                <th class="px-5 py-3.5">Archived Admin</th>
-                                <th class="px-5 py-3.5">Login Email</th>
-                                <th class="px-5 py-3.5">Date Archived</th>
-                                <th class="px-5 py-3.5 text-right">Actions</th>
-                            </tr>
-                        </thead>
-                        <tbody class="divide-y divide-gray-100 text-sm text-charcoal">
-                            @foreach($archivedAdmins as $archAdm)
-                                <tr class="hover:bg-softbg/60 transition">
-                                    <td class="px-5 py-3.5 font-bold text-gray-700">{{ $archAdm->name }}</td>
-                                    <td class="px-5 py-3.5 text-gray-500">{{ $archAdm->email }}</td>
-                                    <td class="px-5 py-3.5 text-xs text-gray-500">
-                                        {{ $archAdm->deleted_at ? $archAdm->deleted_at->format('M d, Y h:i A') : '—' }}
-                                    </td>
-                                    <td class="px-5 py-3.5 whitespace-nowrap text-right space-x-1.5">
-                                        <form method="POST" action="{{ route('admin.settings.admins.restore', $archAdm->id) }}" class="inline">
-                                            @csrf
-                                            <button
-                                                type="submit"
-                                                class="px-3 py-1.5 rounded-lg text-xs font-semibold text-forest bg-forest/10 hover:bg-forest/15 transition cursor-pointer"
-                                            >
-                                                Restore
-                                            </button>
-                                        </form>
-                                        <form method="POST" action="{{ route('admin.settings.admins.force-delete', $archAdm->id) }}" onsubmit="return confirm('PERMANENTLY delete archived admin {{ addslashes($archAdm->name) }}? This cannot be undone.');" class="inline">
-                                            @csrf
-                                            @method('DELETE')
-                                            <button
-                                                type="submit"
-                                                class="px-3 py-1.5 rounded-lg text-xs font-semibold text-alertred hover:bg-alertred/10 transition cursor-pointer"
-                                            >
-                                                Delete Forever
-                                            </button>
-                                        </form>
-                                    </td>
-                                </tr>
-                            @endforeach
-                        </tbody>
-                    </table>
-                </div>
-            </div>
-        @endif
-
     </div>
 
     <!-- =================================================================== -->
@@ -987,170 +754,7 @@
         </div>
     </div>
 
-    <!-- =================================================================== -->
-    <!-- ADD ADMIN MODAL                                                     -->
-    <!-- =================================================================== -->
-    <div
-        x-show="addAdminModal.open"
-        x-cloak
-        @keydown.escape.window="addAdminModal.open = false"
-        class="fixed inset-0 !mt-0 z-50 flex items-center justify-center p-4 bg-black/50 backdrop-blur-xs"
-    >
-        <div @click.outside="addAdminModal.open = false" class="bg-white rounded-2xl shadow-xl border border-gray-200 w-full max-w-md overflow-hidden">
-            <div class="px-5 py-4 border-b border-gray-200 flex items-center justify-between">
-                <h3 class="text-base font-bold text-charcoal">Add Admin (Owner / Manager)</h3>
-                <button type="button" @click="addAdminModal.open = false" class="text-gray-400 hover:text-charcoal cursor-pointer">
-                    <svg class="w-5 h-5" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
-                        <path stroke-linecap="round" stroke-linejoin="round" d="M6 18L18 6M6 6l12 12"/>
-                    </svg>
-                </button>
-            </div>
-
-            <form method="POST" action="{{ $storeAdminUrl }}" x-data="{ showPwd: false, showConfirm: false }" class="p-5 space-y-4">
-                @csrf
-                <div>
-                    <label class="block text-xs font-semibold text-charcoal mb-1.5">Full Name</label>
-                    <input type="text" name="name" required class="w-full px-3.5 py-2.5 bg-softbg border border-gray-300 rounded-xl text-sm text-charcoal focus:outline-none focus:border-problue focus:bg-white transition">
-                </div>
-                <div>
-                    <label class="block text-xs font-semibold text-charcoal mb-1.5">Login Email</label>
-                    <input type="email" name="email" required class="w-full px-3.5 py-2.5 bg-softbg border border-gray-300 rounded-xl text-sm text-charcoal focus:outline-none focus:border-problue focus:bg-white transition">
-                </div>
-                <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
-                    <div>
-                        <label class="block text-xs font-semibold text-charcoal mb-1.5">Password</label>
-                        <div class="relative">
-                            <input :type="showPwd ? 'text' : 'password'" name="password" required minlength="6" class="w-full px-3.5 py-2.5 pr-10 bg-softbg border border-gray-300 rounded-xl text-sm text-charcoal focus:outline-none focus:border-problue focus:bg-white transition">
-                            <button
-                                type="button"
-                                @click="showPwd = !showPwd"
-                                :aria-label="showPwd ? 'Hide password' : 'Show password'"
-                                class="absolute inset-y-0 right-0 px-3 flex items-center text-gray-400 hover:text-charcoal transition cursor-pointer"
-                            >
-                                <svg x-show="!showPwd" class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
-                                    <path stroke-linecap="round" stroke-linejoin="round" d="M15 12a3 3 0 11-6 0 3 3 0 016 0z"/>
-                                    <path stroke-linecap="round" stroke-linejoin="round" d="M2.458 12C3.732 7.943 7.523 5 12 5c4.478 0 8.268 2.943 9.542 7-1.274 4.057-5.064 7-9.542 7-4.477 0-8.268-2.943-9.542-7z"/>
-                                </svg>
-                                <svg x-show="showPwd" x-cloak class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
-                                    <path stroke-linecap="round" stroke-linejoin="round" d="M13.875 18.825A10.05 10.05 0 0112 19c-4.478 0-8.268-2.943-9.543-7a9.97 9.97 0 011.563-3.029m5.858.908a3 3 0 114.243 4.243M9.878 9.878l4.242 4.242M9.88 9.88l-3.29-3.29m7.532 7.532l3.29 3.29M3 3l3.59 3.59m0 0A9.953 9.953 0 0112 5c4.478 0 8.268 2.943 9.543 7a10.025 10.025 0 01-4.132 5.411m0 0L21 21"/>
-                                </svg>
-                            </button>
-                        </div>
-                    </div>
-                    <div>
-                        <label class="block text-xs font-semibold text-charcoal mb-1.5">Confirm Password</label>
-                        <div class="relative">
-                            <input :type="showConfirm ? 'text' : 'password'" name="password_confirmation" required minlength="6" class="w-full px-3.5 py-2.5 pr-10 bg-softbg border border-gray-300 rounded-xl text-sm text-charcoal focus:outline-none focus:border-problue focus:bg-white transition">
-                            <button
-                                type="button"
-                                @click="showConfirm = !showConfirm"
-                                :aria-label="showConfirm ? 'Hide confirm password' : 'Show confirm password'"
-                                class="absolute inset-y-0 right-0 px-3 flex items-center text-gray-400 hover:text-charcoal transition cursor-pointer"
-                            >
-                                <svg x-show="!showConfirm" class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
-                                    <path stroke-linecap="round" stroke-linejoin="round" d="M15 12a3 3 0 11-6 0 3 3 0 016 0z"/>
-                                    <path stroke-linecap="round" stroke-linejoin="round" d="M2.458 12C3.732 7.943 7.523 5 12 5c4.478 0 8.268 2.943 9.542 7-1.274 4.057-5.064 7-9.542 7-4.477 0-8.268-2.943-9.542-7z"/>
-                                </svg>
-                                <svg x-show="showConfirm" x-cloak class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
-                                    <path stroke-linecap="round" stroke-linejoin="round" d="M13.875 18.825A10.05 10.05 0 0112 19c-4.478 0-8.268-2.943-9.543-7a9.97 9.97 0 011.563-3.029m5.858.908a3 3 0 114.243 4.243M9.878 9.878l4.242 4.242M9.88 9.88l-3.29-3.29m7.532 7.532l3.29 3.29M3 3l3.59 3.59m0 0A9.953 9.953 0 0112 5c4.478 0 8.268 2.943 9.543 7a10.025 10.025 0 01-4.132 5.411m0 0L21 21"/>
-                                </svg>
-                            </button>
-                        </div>
-                    </div>
-                </div>
-
-                <div class="pt-2 flex items-center justify-end gap-2">
-                    <button type="button" @click="addAdminModal.open = false" class="px-4 py-2 rounded-xl text-xs font-semibold text-gray-600 hover:bg-gray-100 cursor-pointer">
-                        Cancel
-                    </button>
-                    <button type="submit" class="px-4 py-2 bg-forest hover:bg-forest-dark text-white text-xs font-semibold rounded-xl cursor-pointer">
-                        Create Admin
-                    </button>
-                </div>
-            </form>
-        </div>
     </div>
-
-    <!-- =================================================================== -->
-    <!-- ARCHIVE ADMIN CONFIRMATION MODAL                                    -->
-    <!-- =================================================================== -->
-    <div
-        x-show="archiveAdminModal.open"
-        x-cloak
-        @keydown.escape.window="archiveAdminModal.open = false"
-        class="fixed inset-0 !mt-0 z-50 flex items-center justify-center p-4 bg-black/50 backdrop-blur-xs"
-    >
-        <div @click.outside="archiveAdminModal.open = false" class="bg-white rounded-2xl shadow-xl border border-gray-200 w-full max-w-md overflow-hidden">
-            <div class="px-5 py-4 border-b border-gray-200 flex items-center justify-between">
-                <div class="flex items-center gap-2.5">
-                    <div class="w-8 h-8 rounded-lg bg-amber-100 text-amber-700 flex items-center justify-center shrink-0">
-                        <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
-                            <path stroke-linecap="round" stroke-linejoin="round" d="M5 8h14M5 8a2 2 0 110-4h14a2 2 0 110 4M5 8v10a2 2 0 002 2h10a2 2 0 002-2V8m-9 4h4"/>
-                        </svg>
-                    </div>
-                    <h3 class="text-base font-bold text-charcoal">Archive Admin Account</h3>
-                </div>
-                <button type="button" @click="archiveAdminModal.open = false" class="text-gray-400 hover:text-charcoal cursor-pointer">
-                    <svg class="w-5 h-5" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
-                        <path stroke-linecap="round" stroke-linejoin="round" d="M6 18L18 6M6 6l12 12"/>
-                    </svg>
-                </button>
-            </div>
-
-            <form method="POST" :action="archiveAdminModal.actionUrl" class="p-5 space-y-4">
-                @csrf
-                @method('DELETE')
-
-                <div class="p-3.5 rounded-xl bg-amber-50 border border-amber-200 space-y-1">
-                    <p class="text-xs text-amber-900 leading-relaxed">
-                        You are about to archive <span class="font-bold" x-text="archiveAdminModal.name"></span>
-                        (<span class="font-mono text-[11px]" x-text="archiveAdminModal.email"></span>).
-                    </p>
-                    <p class="text-[11px] text-amber-800/80">
-                        Their portal login access will be revoked immediately, while audit records remain preserved. You can restore this account later.
-                    </p>
-                </div>
-
-                <div>
-                    <label class="block text-xs font-semibold text-charcoal mb-1.5">Confirm With Your Password</label>
-                    <div class="relative">
-                        <input
-                            :type="archiveAdminModal.showPwd ? 'text' : 'password'"
-                            name="current_password"
-                            required
-                            placeholder="Enter your current admin password"
-                            class="w-full px-3.5 py-2.5 pr-10 bg-softbg border border-gray-300 rounded-xl text-sm text-charcoal focus:outline-none focus:border-problue focus:bg-white transition"
-                        >
-                        <button
-                            type="button"
-                            @click="archiveAdminModal.showPwd = !archiveAdminModal.showPwd"
-                            :aria-label="archiveAdminModal.showPwd ? 'Hide password' : 'Show password'"
-                            class="absolute inset-y-0 right-0 px-3 flex items-center text-gray-400 hover:text-charcoal transition cursor-pointer"
-                        >
-                            <svg x-show="!archiveAdminModal.showPwd" class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
-                                <path stroke-linecap="round" stroke-linejoin="round" d="M15 12a3 3 0 11-6 0 3 3 0 016 0z"/>
-                                <path stroke-linecap="round" stroke-linejoin="round" d="M2.458 12C3.732 7.943 7.523 5 12 5c4.478 0 8.268 2.943 9.542 7-1.274 4.057-5.064 7-9.542 7-4.477 0-8.268-2.943-9.542-7z"/>
-                            </svg>
-                            <svg x-show="archiveAdminModal.showPwd" x-cloak class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
-                                <path stroke-linecap="round" stroke-linejoin="round" d="M13.875 18.825A10.05 10.05 0 0112 19c-4.478 0-8.268-2.943-9.543-7a9.97 9.97 0 011.563-3.029m5.858.908a3 3 0 114.243 4.243M9.878 9.878l4.242 4.242M9.88 9.88l-3.29-3.29m7.532 7.532l3.29 3.29M3 3l3.59 3.59m0 0A9.953 9.953 0 0112 5c4.478 0 8.268 2.943 9.543 7a10.025 10.025 0 01-4.132 5.411m0 0L21 21"/>
-                            </svg>
-                        </button>
-                    </div>
-                </div>
-
-                <div class="pt-2 flex items-center justify-end gap-2">
-                    <button type="button" @click="archiveAdminModal.open = false" class="px-4 py-2 rounded-xl text-xs font-semibold text-gray-600 hover:bg-gray-100 cursor-pointer">
-                        Cancel
-                    </button>
-                    <button type="submit" class="px-4 py-2 bg-amber-600 hover:bg-amber-700 text-white text-xs font-semibold rounded-xl shadow-xs cursor-pointer">
-                        Confirm & Archive
-                    </button>
-                </div>
-            </form>
-        </div>
-    </div>
-
-</div>
 
 <style>[x-cloak] { display: none !important; }</style>
 
