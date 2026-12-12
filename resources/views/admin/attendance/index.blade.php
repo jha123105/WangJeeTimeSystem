@@ -13,12 +13,12 @@
                 <svg class="w-5 h-5 shrink-0" fill="none" stroke="currentColor" stroke-width="2.5" viewBox="0 0 24 24">
                     <path stroke-linecap="round" stroke-linejoin="round" d="M5 13l4 4L19 7"/>
                 </svg>
-                <span class="font-semibold text-xs sm:text-sm">{{ session('success') }}</span>
+                <span class="font-semibold text-sm">{{ session('success') }}</span>
             </div>
             <button
                 type="button"
                 onclick="openScannerModal()"
-                class="px-3 py-1.5 rounded-lg bg-white/20 hover:bg-white/30 text-white text-xs font-bold shrink-0 cursor-pointer"
+                class="px-3 py-1.5 rounded-lg bg-white/20 hover:bg-white/30 text-white text-sm font-bold shrink-0 cursor-pointer"
             >
                 Scan Next
             </button>
@@ -31,12 +31,12 @@
                 <svg class="w-5 h-5 shrink-0" fill="none" stroke="currentColor" stroke-width="2.5" viewBox="0 0 24 24">
                     <path stroke-linecap="round" stroke-linejoin="round" d="M12 9v2m0 4h.01M10.29 3.86l-7.4 12.82A2 2 0 004.62 19.5h14.76a2 2 0 001.73-2.82l-7.4-12.82a2 2 0 00-3.42 0z"/>
                 </svg>
-                <span class="font-semibold text-xs sm:text-sm">{{ session('error') }}</span>
+                <span class="font-semibold text-sm">{{ session('error') }}</span>
             </div>
             <button
                 type="button"
                 onclick="openScannerModal()"
-                class="px-3 py-1.5 rounded-lg bg-white/20 hover:bg-white/30 text-white text-xs font-bold shrink-0 cursor-pointer"
+                class="px-3 py-1.5 rounded-lg bg-white/20 hover:bg-white/30 text-white text-sm font-bold shrink-0 cursor-pointer"
             >
                 Try Again
             </button>
@@ -53,7 +53,7 @@
             </div>
             <div>
                 <h3 class="text-base sm:text-lg font-bold text-charcoal leading-tight">Timekeeping Kiosk</h3>
-                <p class="text-xs sm:text-sm text-gray-500 mt-0.5">Launch dedicated Kiosk display in a new tab for a second monitor, or use Quick Scan here.</p>
+                <p class="text-sm text-gray-500 mt-0.5">Launch dedicated Kiosk display in a new tab for a second monitor, or use Quick Scan here.</p>
             </div>
         </div>
 
@@ -98,18 +98,18 @@
             <div class="bg-forest text-white px-4 py-3 flex items-center justify-between gap-3">
                 <div class="flex items-center gap-2">
                     <span class="w-2 h-2 rounded-full bg-emerald-300 animate-pulse"></span>
-                    <h3 class="text-sm font-bold">Timekeeping Terminal</h3>
+                    <h3 class="text-base font-bold">Timekeeping Terminal</h3>
                 </div>
 
                 <div class="flex items-center gap-2">
-                    <span id="live-clock" class="px-2 py-0.5 rounded-md bg-white/15 text-white font-mono text-xs font-bold">
+                    <span id="live-clock" class="px-2.5 py-0.5 rounded-md bg-white/15 text-white font-mono text-xs font-bold">
                         --:--:--
                     </span>
                     <button
                         type="button"
                         onclick="closeScannerModal()"
                         aria-label="Close terminal"
-                        class="w-7 h-7 rounded-full bg-white/15 hover:bg-white/25 text-white text-xs font-bold flex items-center justify-center cursor-pointer"
+                        class="w-8 h-8 rounded-full bg-white/15 hover:bg-white/25 text-white text-sm font-bold flex items-center justify-center cursor-pointer"
                     >
                         ✕
                     </button>
@@ -147,7 +147,7 @@
                 <!-- Divider -->
                 <div class="relative flex items-center justify-center">
                     <div class="border-t border-gray-200 w-full"></div>
-                    <span class="bg-white px-2.5 text-[10px] font-bold uppercase tracking-wider text-gray-400 shrink-0">
+                    <span class="bg-white px-2.5 text-xs font-bold uppercase tracking-wider text-gray-400 shrink-0">
                         Or Enter 6-Digit PIN
                     </span>
                     <div class="border-t border-gray-200 w-full"></div>
@@ -175,13 +175,13 @@
 
                     <button
                         type="submit"
-                        class="px-4 py-2.5 bg-problue hover:bg-blue-700 text-white text-xs sm:text-sm font-bold rounded-xl shadow-xs transition cursor-pointer shrink-0"
+                        class="px-4 py-2.5 bg-problue hover:bg-blue-700 text-white text-sm font-bold rounded-xl shadow-xs transition cursor-pointer shrink-0"
                     >
                         Submit PIN
                     </button>
                 </form>
 
-                <p class="text-center text-[11px] text-gray-400">
+                <p class="text-center text-xs text-gray-400">
                     1st scan logs <strong class="text-gray-600">Time In</strong> &bull; 2nd scan logs <strong class="text-gray-600">Time Out</strong>
                 </p>
 
@@ -198,9 +198,9 @@
             <!-- Header + Segmented Range Pills -->
             <div class="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3">
                 <div class="flex items-center gap-2">
-                    <h3 class="text-base font-bold text-charcoal">Attendance Logs</h3>
+                    <h3 class="text-base sm:text-lg font-bold text-charcoal">Attendance Logs</h3>
                     @if(method_exists($attendances, 'total'))
-                        <span class="px-2 py-0.5 rounded-full bg-gray-100 text-gray-600 text-xs font-bold">
+                        <span class="px-2.5 py-0.5 rounded-full bg-gray-100 text-gray-600 text-xs font-bold">
                             {{ $attendances->total() }}
                         </span>
                     @endif
@@ -218,7 +218,7 @@
                     @foreach($ranges as $key => $label)
                         <a
                             href="{{ route('admin.attendance', ['range' => $key, 'status' => $status, 'search' => $search]) }}"
-                            class="px-3 py-1 rounded-lg text-xs font-semibold transition
+                            class="px-3.5 py-1.5 rounded-lg text-sm font-semibold transition
                             {{ $range === $key ? 'bg-forest text-white shadow-2xs' : 'text-gray-600 hover:text-charcoal' }}"
                         >
                             {{ $label }}
@@ -237,7 +237,7 @@
                         name="search"
                         value="{{ $search }}"
                         placeholder="Search employee name..."
-                        class="w-full pl-3.5 pr-8 py-2 bg-softbg border border-gray-300 rounded-xl text-xs sm:text-sm text-charcoal focus:bg-white focus:outline-none focus:border-problue transition"
+                        class="w-full pl-3.5 pr-8 py-2 bg-softbg border border-gray-300 rounded-xl text-sm text-charcoal focus:bg-white focus:outline-none focus:border-problue transition"
                     >
                     <button
                         type="submit"
@@ -254,7 +254,7 @@
                     <select
                         name="status"
                         onchange="this.form.submit()"
-                        class="w-full sm:w-auto px-3 py-2 bg-softbg border border-gray-300 rounded-xl text-xs sm:text-sm text-charcoal focus:bg-white focus:outline-none focus:border-problue"
+                        class="w-full sm:w-auto px-3 py-2 bg-softbg border border-gray-300 rounded-xl text-sm text-charcoal focus:bg-white focus:outline-none focus:border-problue"
                     >
                         <option value="">All Statuses</option>
                         <option value="present" {{ $status === 'present' ? 'selected' : '' }}>Present</option>
@@ -269,12 +269,12 @@
                         name="date"
                         value="{{ $date !== '' ? $date : ($range === 'today' ? now()->toDateString() : '') }}"
                         onchange="this.form.range.value='custom'; this.form.submit()"
-                        class="w-full min-h-[38px] sm:w-auto px-3 py-2 bg-softbg border border-gray-300 rounded-xl text-xs sm:text-sm text-charcoal focus:bg-white focus:outline-none focus:border-problue"
+                        class="w-full min-h-[38px] sm:w-auto px-3 py-2 bg-softbg border border-gray-300 rounded-xl text-sm text-charcoal focus:bg-white focus:outline-none focus:border-problue"
                     >
                 </div>
 
                 @if($range !== 'today' || $status || $search || $date)
-                    <a href="{{ route('admin.attendance') }}" class="text-xs font-semibold text-gray-500 hover:text-alertred transition self-start sm:self-center">
+                    <a href="{{ route('admin.attendance') }}" class="text-sm font-semibold text-gray-500 hover:text-alertred transition self-start sm:self-center">
                         Reset
                     </a>
                 @endif
@@ -301,49 +301,49 @@
                 <div class="p-4 space-y-2.5">
                     <div class="flex items-start justify-between gap-2">
                         <div class="min-w-0">
-                            <p class="font-bold text-sm text-charcoal truncate">{{ $log->employee?->full_name ?? 'Archived Staff' }}</p>
-                            <p class="text-xs text-gray-500 truncate">
+                            <p class="font-bold text-base text-charcoal truncate">{{ $log->employee?->full_name ?? 'Archived Staff' }}</p>
+                            <p class="text-sm text-gray-500 truncate">
                                 {{ $log->date ? \Carbon\Carbon::parse($log->date)->format('M d, Y') : '—' }}
                                 @if($log->employee?->position)
                                     &bull; {{ $log->employee->position }}
                                 @endif
                             </p>
                         </div>
-                        <span class="px-2.5 py-0.5 rounded-full text-[11px] font-bold uppercase shrink-0 {{ $badgeClass }}">
+                        <span class="px-2.5 py-0.5 rounded-full text-xs font-bold uppercase shrink-0 {{ $badgeClass }}">
                             {{ $badgeLabel }}
                         </span>
                     </div>
 
                     <div class="grid grid-cols-3 gap-2 pt-2 border-t border-gray-100 text-center">
                         <div class="bg-softbg rounded-lg py-1.5 px-1">
-                            <span class="block text-[10px] uppercase text-gray-400 font-semibold">Time In</span>
-                            <span class="block font-mono text-xs font-bold text-charcoal mt-0.5">
+                            <span class="block text-xs uppercase text-gray-400 font-semibold">Time In</span>
+                            <span class="block font-mono text-sm font-bold text-charcoal mt-0.5">
                                 {{ $log->time_in ? \Carbon\Carbon::parse($log->time_in)->format('g:i A') : '—' }}
                             </span>
                         </div>
                         <div class="bg-softbg rounded-lg py-1.5 px-1">
-                            <span class="block text-[10px] uppercase text-gray-400 font-semibold">Time Out</span>
+                            <span class="block text-xs uppercase text-gray-400 font-semibold">Time Out</span>
                             @if($log->time_out)
-                                <span class="block font-mono text-xs font-bold text-charcoal mt-0.5">
+                                <span class="block font-mono text-sm font-bold text-charcoal mt-0.5">
                                     {{ \Carbon\Carbon::parse($log->time_out)->format('g:i A') }}
                                 </span>
                             @elseif($log->time_in && $st !== 'absent')
-                                <span class="block text-[11px] font-semibold text-forest mt-0.5">On duty</span>
+                                <span class="block text-xs font-semibold text-forest mt-0.5">On duty</span>
                             @else
-                                <span class="block font-mono text-xs text-gray-400 mt-0.5">—</span>
+                                <span class="block font-mono text-sm text-gray-400 mt-0.5">—</span>
                             @endif
                         </div>
                         <div class="bg-softbg rounded-lg py-1.5 px-1">
-                            <span class="block text-[10px] uppercase text-gray-400 font-semibold">Hours</span>
-                            <span class="block font-mono text-xs font-bold text-problue mt-0.5">
+                            <span class="block text-xs uppercase text-gray-400 font-semibold">Hours</span>
+                            <span class="block font-mono text-sm font-bold text-problue mt-0.5">
                                 {{ $log->total_hours > 0 ? number_format($log->total_hours, 2) . 'h' : '—' }}
-                                <span class="font-sans text-[10px] font-normal text-gray-400 uppercase">{{ $log->method ?? 'qr' }}</span>
+                                <span class="font-sans text-xs font-normal text-gray-400 uppercase">{{ $log->method ?? 'qr' }}</span>
                             </span>
                         </div>
                     </div>
                 </div>
             @empty
-                <div class="px-5 py-10 text-center text-sm text-gray-500">
+                <div class="px-5 py-10 text-center text-base text-gray-500">
                     No attendance logs found for the selected filter.
                 </div>
             @endforelse
@@ -359,7 +359,7 @@
                         <th class="px-5 py-3.5">Time In</th>
                         <th class="px-5 py-3.5">Time Out</th>
                         <th class="px-5 py-3.5">Hours</th>
-                        <th class="px-5 py-3.5 text-right">Status</th>
+                        <th class="px-5 py-3.5 text-center">Status</th>
                     </tr>
                 </thead>
                 <tbody class="divide-y divide-gray-100 text-sm text-charcoal">
@@ -380,24 +380,24 @@
                         @endphp
                         <tr class="hover:bg-softbg/60 transition">
                             <td class="px-5 py-3.5">
-                                <p class="font-bold text-charcoal">{{ $log->employee?->full_name ?? 'Archived Staff' }}</p>
+                                <p class="text-base font-bold text-charcoal">{{ $log->employee?->full_name ?? 'Archived Staff' }}</p>
                                 @if($log->employee?->position)
-                                    <p class="text-xs text-gray-500">{{ $log->employee->position }}</p>
+                                    <p class="text-sm text-gray-500">{{ $log->employee->position }}</p>
                                 @endif
                             </td>
-                            <td class="px-5 py-3.5 text-xs text-gray-600 whitespace-nowrap">
+                            <td class="px-5 py-3.5 text-sm text-gray-600 whitespace-nowrap">
                                 {{ $log->date ? \Carbon\Carbon::parse($log->date)->format('M d, Y') : '—' }}
                             </td>
-                            <td class="px-5 py-3.5 font-mono text-xs font-semibold whitespace-nowrap">
+                            <td class="px-5 py-3.5 font-mono text-sm font-semibold whitespace-nowrap">
                                 {{ $log->time_in ? \Carbon\Carbon::parse($log->time_in)->format('g:i A') : '—' }}
                             </td>
-                            <td class="px-5 py-3.5 text-xs whitespace-nowrap">
+                            <td class="px-5 py-3.5 text-sm whitespace-nowrap">
                                 @if($log->time_out)
                                     <span class="font-mono font-semibold">
                                         {{ \Carbon\Carbon::parse($log->time_out)->format('g:i A') }}
                                     </span>
                                 @elseif($log->time_in && $st !== 'absent')
-                                    <span class="inline-flex items-center gap-1.5 text-xs font-semibold text-forest">
+                                    <span class="inline-flex items-center gap-1.5 text-sm font-semibold text-forest">
                                         <span class="w-1.5 h-1.5 rounded-full bg-forest"></span>
                                         On duty
                                     </span>
@@ -407,17 +407,17 @@
                             </td>
                             <td class="px-5 py-3.5 whitespace-nowrap">
                                 <div class="flex items-center gap-1.5">
-                                    <span class="font-mono text-xs font-bold text-charcoal">
+                                    <span class="font-mono text-sm font-bold text-charcoal">
                                         {{ $log->total_hours > 0 ? number_format($log->total_hours, 2) . 'h' : '—' }}
                                     </span>
                                     @if($log->time_in)
-                                        <span class="px-1.5 py-0.5 rounded bg-gray-100 text-[10px] font-bold uppercase text-gray-500">
+                                        <span class="px-2 py-0.5 rounded bg-gray-100 text-xs font-bold uppercase text-gray-500">
                                             {{ $log->method ?? 'qr' }}
                                         </span>
                                     @endif
                                 </div>
                             </td>
-                            <td class="px-5 py-3.5 whitespace-nowrap text-right">
+                            <td class="px-5 py-3.5 whitespace-nowrap text-center">
                                 <span class="px-2.5 py-1 rounded-full text-xs font-bold uppercase {{ $badgeClass }}">
                                     {{ $badgeLabel }}
                                 </span>
@@ -425,7 +425,7 @@
                         </tr>
                     @empty
                         <tr>
-                            <td colspan="6" class="px-5 py-10 text-center text-gray-500">
+                            <td colspan="6" class="px-5 py-10 text-center text-base text-gray-500">
                                 No attendance logs found for the selected filter.
                             </td>
                         </tr>

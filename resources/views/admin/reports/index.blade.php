@@ -14,19 +14,19 @@
             <div class="flex flex-wrap items-center gap-2">
                 <a
                     href="{{ route('admin.reports', ['period' => 'daily', 'status' => $status]) }}"
-                    class="px-3.5 py-1.5 rounded-lg text-xs font-semibold transition {{ ($period ?? '') === 'daily' ? 'bg-forest text-white shadow-xs' : 'bg-softbg text-charcoal hover:bg-gray-200' }}"
+                    class="px-3.5 py-1.5 rounded-lg text-sm font-semibold transition {{ ($period ?? '') === 'daily' ? 'bg-forest text-white shadow-xs' : 'bg-softbg text-charcoal hover:bg-gray-200' }}"
                 >
                     Daily Report (Today)
                 </a>
                 <a
                     href="{{ route('admin.reports', ['period' => 'weekly', 'status' => $status]) }}"
-                    class="px-3.5 py-1.5 rounded-lg text-xs font-semibold transition {{ ($period ?? '') === 'weekly' ? 'bg-forest text-white shadow-xs' : 'bg-softbg text-charcoal hover:bg-gray-200' }}"
+                    class="px-3.5 py-1.5 rounded-lg text-sm font-semibold transition {{ ($period ?? '') === 'weekly' ? 'bg-forest text-white shadow-xs' : 'bg-softbg text-charcoal hover:bg-gray-200' }}"
                 >
                     Weekly Report
                 </a>
                 <a
                     href="{{ route('admin.reports', ['period' => 'monthly', 'status' => $status]) }}"
-                    class="px-3.5 py-1.5 rounded-lg text-xs font-semibold transition {{ ($period ?? '') === 'monthly' ? 'bg-forest text-white shadow-xs' : 'bg-softbg text-charcoal hover:bg-gray-200' }}"
+                    class="px-3.5 py-1.5 rounded-lg text-sm font-semibold transition {{ ($period ?? '') === 'monthly' ? 'bg-forest text-white shadow-xs' : 'bg-softbg text-charcoal hover:bg-gray-200' }}"
                 >
                     Monthly Report
                 </a>
@@ -42,7 +42,7 @@
                             type="date"
                             name="start_date"
                             value="{{ $startDate }}"
-                            class="w-full px-3 py-2 bg-softbg border border-gray-300 rounded-lg text-xs sm:text-sm text-charcoal"
+                            class="w-full px-3 py-2 bg-softbg border border-gray-300 rounded-lg text-sm text-charcoal"
                         >
                     </div>
 
@@ -52,7 +52,7 @@
                             type="date"
                             name="end_date"
                             value="{{ $endDate }}"
-                            class="w-full px-3 py-2 bg-softbg border border-gray-300 rounded-lg text-xs sm:text-sm text-charcoal"
+                            class="w-full px-3 py-2 bg-softbg border border-gray-300 rounded-lg text-sm text-charcoal"
                         >
                     </div>
                 </div>
@@ -61,15 +61,18 @@
                     <label class="block text-xs font-semibold text-charcoal mb-1">Status</label>
                     <select
                         name="status"
-                        class="w-full sm:w-auto px-3.5 py-2 bg-softbg border border-gray-300 rounded-lg text-xs sm:text-sm text-charcoal"
+                        class="w-full sm:w-auto px-3.5 py-2 bg-softbg border border-gray-300 rounded-lg text-sm text-charcoal"
                     >
                         <option value="">All Statuses</option>
                         <option value="present" {{ $status === 'present' ? 'selected' : '' }}>On Time</option>
+                        <option value="unscheduled" {{ $status === 'unscheduled' ? 'selected' : '' }}>Unscheduled</option>
                         <option value="late" {{ $status === 'late' ? 'selected' : '' }}>Late</option>
+                        <option value="undertime" {{ $status === 'undertime' ? 'selected' : '' }}>Undertime</option>
+                        <option value="absent" {{ $status === 'absent' ? 'selected' : '' }}>Absent</option>
                     </select>
                 </div>
 
-                <button type="submit" class="w-full sm:w-auto px-4 py-2 bg-problue hover:bg-blue-700 text-white text-xs sm:text-sm font-semibold rounded-lg transition cursor-pointer">
+                <button type="submit" class="w-full sm:w-auto px-4 py-2 bg-problue hover:bg-blue-700 text-white text-sm font-semibold rounded-lg transition cursor-pointer">
                     Generate Report
                 </button>
             </form>
@@ -78,14 +81,14 @@
             <div class="grid grid-cols-2 sm:flex items-center gap-2.5">
                 <a
                     href="{{ route('admin.reports.export.csv', ['start_date' => $startDate, 'end_date' => $endDate, 'status' => $status]) }}"
-                    class="text-center px-4 py-2 bg-forest hover:bg-forest-dark text-white text-xs sm:text-sm font-semibold rounded-lg shadow-sm transition"
+                    class="text-center px-4 py-2 bg-forest hover:bg-forest-dark text-white text-sm font-semibold rounded-lg shadow-sm transition"
                 >
                     Export Excel
                 </a>
 
                 <a
                     href="{{ route('admin.reports.export.pdf', ['start_date' => $startDate, 'end_date' => $endDate, 'status' => $status]) }}"
-                    class="text-center px-4 py-2 bg-charcoal hover:bg-gray-800 text-white text-xs sm:text-sm font-semibold rounded-lg shadow-sm transition"
+                    class="text-center px-4 py-2 bg-charcoal hover:bg-gray-800 text-white text-sm font-semibold rounded-lg shadow-sm transition"
                 >
                     Export PDF
                 </a>
@@ -119,53 +122,66 @@
         <!-- MOBILE VIEW: REPORT CARDS (No Horizontal Scroll) -->
         <div class="md:hidden divide-y divide-gray-200">
             @forelse($logs as $log)
+                @php
+                    $st = strtolower((string) $log->status);
+                    $badgeClass = match($st) {
+                        'late', 'absent' => 'bg-alertred/15 text-alertred',
+                        'undertime'      => 'bg-warning/25 text-amber-800',
+                        'unscheduled'    => 'bg-problue/15 text-problue',
+                        default          => 'bg-success/15 text-forest',
+                    };
+                    $badgeLabel = match($st) {
+                        'present'     => 'On Time',
+                        'unscheduled' => 'Unscheduled',
+                        default       => ucfirst($st),
+                    };
+                @endphp
                 <div class="p-4 space-y-2.5">
                     <div class="flex items-start justify-between gap-2">
                         <div class="min-w-0">
-                            <p class="font-bold text-sm text-charcoal truncate">{{ $log->employee->full_name ?? 'N/A' }}</p>
-                            <p class="text-xs text-gray-500 truncate">{{ $log->employee->position ?? '' }}</p>
+                            <p class="font-bold text-base text-charcoal truncate">{{ $log->employee->full_name ?? 'N/A' }}</p>
+                            <p class="text-sm text-gray-500 truncate">{{ $log->employee->position ?? '' }}</p>
                         </div>
                         <div class="flex flex-col items-end gap-1 shrink-0">
-                            <span class="px-2.5 py-1 rounded-full text-[11px] font-semibold uppercase
-                                {{ $log->status === 'late' ? 'bg-alertred/15 text-alertred' : 'bg-success/15 text-forest' }}">
-                                {{ $log->status === 'present' ? 'On Time' : $log->status }}
+                            <span class="px-2.5 py-1 rounded-full text-xs font-semibold uppercase {{ $badgeClass }}">
+                                {{ $badgeLabel }}
                             </span>
                             @if(($log->undertime_minutes ?? 0) > 0)
-                                <span class="px-2 py-0.5 rounded-full text-[10px] font-semibold bg-warning/20 text-amber-800">
+                                <span class="px-2 py-0.5 rounded-full text-xs font-semibold bg-warning/20 text-amber-800">
                                     Undertime: {{ $log->undertime_minutes }}m
                                 </span>
                             @endif
                         </div>
                     </div>
 
-                    <div class="flex items-center justify-between text-[11px] text-gray-500">
+                    <div class="flex items-center justify-between text-xs text-gray-500">
                         <span>{{ $log->date->format('M d, Y') }}</span>
                         <span class="uppercase font-semibold text-gray-600">Via {{ $log->method }}</span>
                     </div>
 
                     <div class="grid grid-cols-3 gap-2 pt-2 border-t border-gray-100 text-center">
                         <div class="bg-softbg rounded-lg py-1.5 px-1">
-                            <span class="block text-[10px] uppercase text-gray-500 font-semibold">Time In</span>
-                            <span class="block font-mono text-[11px] font-bold text-charcoal mt-0.5">
+                            <span class="block text-xs uppercase text-gray-500 font-semibold">Time In</span>
+                            <span class="block font-mono text-sm font-bold text-charcoal mt-0.5">
                                 {{ $log->time_in ? $log->time_in->format('h:i A') : '—' }}
                             </span>
                         </div>
                         <div class="bg-softbg rounded-lg py-1.5 px-1">
-                            <span class="block text-[10px] uppercase text-gray-500 font-semibold">Time Out</span>
-                            <span class="block font-mono text-[11px] font-bold text-charcoal mt-0.5">
+                            <span class="block text-xs uppercase text-gray-500 font-semibold">Time Out</span>
+                            <span class="block font-mono text-sm font-bold text-charcoal mt-0.5">
                                 {{ $log->time_out ? $log->time_out->format('h:i A') : '—' }}
                             </span>
                         </div>
                         <div class="bg-softbg rounded-lg py-1.5 px-1">
-                            <span class="block text-[10px] uppercase text-gray-500 font-semibold">Hours</span>
-                            <span class="block font-mono text-[11px] font-bold text-problue mt-0.5">
+                            <span class="block text-xs uppercase text-gray-500 font-semibold">Hours</span>
+                            <span class="block font-mono text-sm font-bold text-problue mt-0.5">
                                 {{ $log->total_hours > 0 ? number_format($log->total_hours, 2) . 'h' : '—' }}
                             </span>
                         </div>
                     </div>
                 </div>
             @empty
-                <div class="px-5 py-10 text-center text-sm text-gray-500">
+                <div class="px-5 py-10 text-center text-base text-gray-500">
                     No records found for this date range.
                 </div>
             @endforelse
@@ -182,37 +198,50 @@
                         <th class="px-5 py-3.5">Time Out</th>
                         <th class="px-5 py-3.5">Total Hours</th>
                         <th class="px-5 py-3.5">Method</th>
-                        <th class="px-5 py-3.5">Status</th>
+                        <th class="px-5 py-3.5 text-center">Status</th>
                     </tr>
                 </thead>
                 <tbody class="divide-y divide-gray-100 text-sm text-charcoal">
                     @forelse($logs as $log)
+                        @php
+                            $st = strtolower((string) $log->status);
+                            $badgeClass = match($st) {
+                                'late', 'absent' => 'bg-alertred/15 text-alertred',
+                                'undertime'      => 'bg-warning/25 text-amber-800',
+                                'unscheduled'    => 'bg-problue/15 text-problue',
+                                default          => 'bg-success/15 text-forest',
+                            };
+                            $badgeLabel = match($st) {
+                                'present'     => 'On Time',
+                                'unscheduled' => 'Unscheduled',
+                                default       => ucfirst($st),
+                            };
+                        @endphp
                         <tr class="hover:bg-softbg/60 transition">
-                            <td class="px-5 py-3.5 font-semibold">
-                                {{ $log->employee->full_name ?? 'N/A' }}
-                                <span class="block text-xs font-normal text-gray-500">{{ $log->employee->position ?? '' }}</span>
+                            <td class="px-5 py-3.5">
+                                <p class="text-base font-bold text-charcoal">{{ $log->employee->full_name ?? 'N/A' }}</p>
+                                <p class="text-sm font-normal text-gray-500">{{ $log->employee->position ?? '' }}</p>
                             </td>
-                            <td class="px-5 py-3.5 whitespace-nowrap">{{ $log->date->format('M d, Y') }}</td>
-                            <td class="px-5 py-3.5 font-mono text-xs whitespace-nowrap">
+                            <td class="px-5 py-3.5 text-sm whitespace-nowrap">{{ $log->date->format('M d, Y') }}</td>
+                            <td class="px-5 py-3.5 font-mono text-sm whitespace-nowrap">
                                 {{ $log->time_in ? $log->time_in->format('h:i:s A') : '—' }}
                             </td>
-                            <td class="px-5 py-3.5 font-mono text-xs whitespace-nowrap">
+                            <td class="px-5 py-3.5 font-mono text-sm whitespace-nowrap">
                                 {{ $log->time_out ? $log->time_out->format('h:i:s A') : '—' }}
                             </td>
-                            <td class="px-5 py-3.5 font-mono text-xs whitespace-nowrap">
+                            <td class="px-5 py-3.5 font-mono text-sm whitespace-nowrap">
                                 {{ $log->total_hours > 0 ? number_format($log->total_hours, 2) . ' hrs' : '—' }}
                             </td>
                             <td class="px-5 py-3.5 uppercase text-xs font-semibold text-gray-500">
                                 {{ $log->method }}
                             </td>
-                            <td class="px-5 py-3.5 whitespace-nowrap">
-                                <div class="inline-flex items-center gap-1.5">
-                                    <span class="px-2.5 py-1 rounded-full text-xs font-semibold uppercase
-                                        {{ $log->status === 'late' ? 'bg-alertred/15 text-alertred' : 'bg-success/15 text-forest' }}">
-                                        {{ $log->status === 'present' ? 'On Time' : $log->status }}
+                            <td class="px-5 py-3.5 whitespace-nowrap text-center">
+                                <div class="inline-flex items-center justify-center gap-1.5">
+                                    <span class="px-2.5 py-1 rounded-full text-xs font-semibold uppercase {{ $badgeClass }}">
+                                        {{ $badgeLabel }}
                                     </span>
                                     @if(($log->undertime_minutes ?? 0) > 0)
-                                        <span class="px-2 py-0.5 rounded-full text-[11px] font-semibold bg-warning/20 text-amber-800">
+                                        <span class="px-2 py-0.5 rounded-full text-xs font-semibold bg-warning/20 text-amber-800">
                                             -{{ $log->undertime_minutes }}m UT
                                         </span>
                                     @endif
@@ -221,7 +250,7 @@
                         </tr>
                     @empty
                         <tr>
-                            <td colspan="7" class="px-5 py-10 text-center text-gray-500">
+                            <td colspan="7" class="px-5 py-10 text-center text-base text-gray-500">
                                 No records found for this date range.
                             </td>
                         </tr>

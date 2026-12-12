@@ -220,7 +220,7 @@ class AttendanceController extends Controller
             }
         }
 
-        // 5. Look up Today's Schedule (null if Unscheduled / Verbal agreement)
+        // 5. Look up Today's Schedule (null if Unscheduled)
         $dayName  = $now->format('l');
         $schedule = Schedule::where('employee_id', $employee->id)
             ->whereRaw('LOWER(day_of_week) = ?', [strtolower($dayName)])
@@ -265,7 +265,7 @@ class AttendanceController extends Controller
             }
 
             $statusLabel = match (true) {
-                !$eval['is_scheduled']     => 'PRESENT (Unscheduled / Verbal)',
+                !$eval['is_scheduled']     => 'PRESENT (Unscheduled)',
                 $eval['status'] === 'late' => "LATE ({$eval['late_minutes']} min(s) late)",
                 default                    => 'PRESENT (On Time)',
             };
