@@ -8,6 +8,7 @@ use App\Models\User;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Schema;
+use Illuminate\Support\Facades\Storage;
 
 class ArchiveController extends Controller
 {
@@ -86,11 +87,18 @@ class ArchiveController extends Controller
 
     public function forceDelete($id)
     {
-        $employee = Employee::onlyTrashed()->findOrFail($id);
-        $name     = $employee->full_name;
-        $userId   = $employee->user_id;
+        $employee        = Employee::onlyTrashed()->findOrFail($id);
+        $name            = $employee->full_name;
+        $userId          = $employee->user_id;
+        $photoPath       = $employee->photo_path;
+        $attendanceCount = $employee->attendances()->count();
+
+        if ($attendanceCount > 0) {
+            return back()->with('error', "Cannot permanently delete {$name} because they have {$attendanceCount} recorded attendance log(s).");
+        }
 
         DB::transaction(function () use ($employee, $userId) {
+            $employee->schedules()->delete();
             $employee->forceDelete();
 
             if ($userId) {
@@ -103,6 +111,10 @@ class ArchiveController extends Controller
                 }
             }
         });
+
+        if ($photoPath && Storage::disk('public')->exists($photoPath)) {
+            Storage::disk('public')->delete($photoPath);
+        }
 
         return back()->with('success', "{$name} has been permanently deleted.");
     }

@@ -1,502 +1,635 @@
-yushie@Samsung:/opt/lampp/htdocs/wangjeetime$ cd /opt/lampp/htdocs/wangjeetime && head -n 500 resources/views/admin/employees/index.blade.php
-@extends('layouts.app')
-
-@section('title', 'Employees')
-@section('page-title', 'Employee Management')
-
-@section('content')
-@php
-    $view          = $view ?? request()->get('view', 'active');
-    $search        = $search ?? trim((string) request()->get('search', ''));
-    $activeCount   = $activeCount ?? \App\Models\Employee::count();
-    $archivedCount = $archivedCount ?? \App\Models\Employee::onlyTrashed()->count();
-
-    $resolveAvatar = function ($emp) {
-        $rawPhoto = $emp->photo ?? $emp->photo_path ?? $emp->profile_photo ?? $emp->avatar ?? null;
-        $photoUrl = null;
-
-        if ($rawPhoto) {
-            if (\Illuminate\Support\Str::startsWith($rawPhoto, ['http://', 'https://', '/'])) {
-                $photoUrl = $rawPhoto;
-            } elseif (file_exists(public_path($rawPhoto))) {
-                $photoUrl = asset($rawPhoto);
-            } else {
-                $photoUrl = asset('storage/' . ltrim($rawPhoto, '/'));
-            }
-        }
-
-        $parts    = preg_split('/\s+/', trim((string) $emp->full_name)) ?: [];
-        $first    = mb_substr($parts[0] ?? 'E', 0, 1);
-        $last     = count($parts) > 1 ? mb_substr(end($parts), 0, 1) : '';
-        $initials = strtoupper($first . $last);
-
-        return [$photoUrl, $initials];
-    };
-@endphp
-
-<div x-data="employeeManager()" class="space-y-4 sm:space-y-5 min-w-0">
-
-    <!-- Flash Banners -->
-    @if(session('success'))
-        <div class="p-4 rounded-2xl bg-success text-white shadow-sm flex items-center gap-3">
-            <svg class="w-5 h-5 shrink-0" fill="none" stroke="currentColor" stroke-width="2.5" viewBox="0 0 24 24">
-                <path stroke-linecap="round" stroke-linejoin="round" d="M5 13l4 4L19 7"/>
-            </svg>
-            <span class="font-semibold text-sm">{{ session('success') }}</span>
+yushie@Samsung:/opt/lampp/htdocs/wangjeetime$ cd /opt/lampp/htdocs/wangjeetime && tail -n +501 resources/views/admin/schedules/index.blade.php
+                                        class="absolute right-0 z-40 w-56 rounded-xl bg-white shadow-lg border border-gray-200 py-1.5 text-left
+                                               {{ ($loop->remaining < 2 && $loop->count > 2) ? 'bottom-full mb-1.5' : 'top-full mt-1.5' }}"
+                                    >
+                                        <button
+                                            type="button"
+                                            @click="open = false; openEmployeeWeekModal({
+                                                employee_id: '{{ $emp->id }}',
+                                                employee_name: {{ \Illuminate\Support\Js::from($emp->full_name) }},
+                                                grace_period_minutes: {{ (int) ($emp->schedules->first()?->grace_period_minutes ?? 15) }},
+                                                week: {{ \Illuminate\Support\Js::from($weekPayload) }}
+                                            })"
+                                            class="w-full px-4 py-2.5 text-sm font-semibold text-charcoal hover:bg-softbg flex items-center gap-2 cursor-pointer"
+                                        >
+                                            <span>Edit Full Week (Mon–Sat)</span>
+                                        </button>
+                                        <button
+                                            type="button"
+                                            @click="open = false; openCopyEmployeeModal('{{ $emp->id }}')"
+                                            class="w-full px-4 py-2.5 text-sm font-semibold text-problue hover:bg-softbg flex items-center gap-2 cursor-pointer"
+                                        >
+                                            <span>Copy Week to Coworkers</span>
+                                        </button>
+                                        <div class="my-1 border-t border-gray-100"></div>
+                                        <button
+                                            type="button"
+                                            @click="open = false; openClearModal('{{ $emp->id }}', {{ \Illuminate\Support\Js::from($emp->full_name) }})"
+                                            class="w-full px-4 py-2.5 text-sm font-semibold text-alertred hover:bg-alertred/10 flex items-center gap-2 cursor-pointer"
+                                        >
+                                            <span>Clear Employee Shifts</span>
+                                        </button>
+                                    </div>
+                                </div>
+                            </td>
+                        </tr>
+                    @empty
+                        <tr>
+                            <td colspan="8" class="px-5 py-12 text-center text-base text-gray-500">
+                                No active employees found.
+                            </td>
+                        </tr>
+                    @endforelse
+                </tbody>
+            </table>
         </div>
-    @endif
 
-    @if(session('error'))
-        <div class="p-4 rounded-2xl bg-alertred text-white shadow-sm flex items-center gap-3">
-            <svg class="w-5 h-5 shrink-0" fill="none" stroke="currentColor" stroke-width="2.5" viewBox="0 0 24 24">
-                <path stroke-linecap="round" stroke-linejoin="round" d="M12 9v2m0 4h.01M10.29 3.86l-7.4 12.82A2 2 0 004.62 19.5h14.76a2 2 0 001.73-2.82l-7.4-12.82a2 2 0 00-3.42 0z"/>
-            </svg>
-            <span class="font-semibold text-sm">{{ session('error') }}</span>
-        </div>
-    @endif
-
-    @if($errors->any())
-        <div class="p-4 rounded-2xl bg-alertred text-white shadow-sm">
-            <ul class="list-disc list-inside text-sm space-y-1">
-                @foreach($errors->all() as $error)
-                    <li>{{ $error }}</li>
-                @endforeach
-            </ul>
-        </div>
-    @endif
+    </div>
 
     <!-- =================================================================== -->
-    <!-- UNIFIED TOP ACTION & SEARCH BAR                                     -->
+    <!-- MODAL 1: SINGLE CELL QUICK EDIT                                     -->
     <!-- =================================================================== -->
-    <div class="bg-white rounded-2xl shadow-sm border border-gray-200 p-4 sm:p-5 flex flex-col lg:flex-row lg:items-center lg:justify-between gap-3.5">
+    <div
+        x-show="cellModalOpen"
+        x-cloak
+        class="fixed inset-0 !mt-0 z-50 flex items-center justify-center bg-black/50 backdrop-blur-xs p-3 sm:p-4"
+        @keydown.escape.window="cellModalOpen = false"
+    >
+        <div @click.outside="cellModalOpen = false" class="bg-white rounded-2xl shadow-xl border border-gray-200 w-full max-w-md p-5 sm:p-6 space-y-4">
+            <div class="flex items-center justify-between border-b border-gray-100 pb-3.5">
+                <div>
+                    <h3 class="text-lg font-bold text-charcoal" x-text="cellForm.employee_name"></h3>
+                    <p class="text-sm text-forest font-semibold" x-text="cellForm.day_of_week + ' (' + cellForm.date_label + ')'"></p>
+                </div>
+                <button type="button" @click="cellModalOpen = false" class="w-9 h-9 rounded-lg hover:bg-gray-100 text-gray-400 hover:text-charcoal text-lg font-bold flex items-center justify-center cursor-pointer">✕</button>
+            </div>
 
-        <!-- Active vs. Archived Tabs -->
-        <div class="grid grid-cols-2 sm:flex items-center gap-2.5">
-            <a
-                href="{{ route('admin.employees.index', ['view' => 'active', 'search' => $search]) }}"
-                class="justify-center px-4 py-2.5 rounded-xl text-sm font-semibold transition inline-flex items-center gap-2
-                    {{ $view === 'active' ? 'bg-forest text-white shadow-2xs' : 'bg-softbg text-charcoal hover:bg-gray-200' }}"
-            >
-                <span>Active Staff</span>
-                <span class="px-2 py-0.5 rounded-full text-xs font-bold {{ $view === 'active' ? 'bg-white/20 text-white' : 'bg-white text-gray-600' }}">
-                    {{ $activeCount }}
-                </span>
-            </a>
+            <form method="POST" action="{{ $schedulesStoreUrl }}" class="space-y-4">
+                @csrf
+                <input type="hidden" name="mode" value="single_cell">
+                <input type="hidden" name="employee_id" :value="cellForm.employee_id">
+                <input type="hidden" name="day_of_week" :value="cellForm.day_of_week">
 
-            <a
-                href="{{ route('admin.employees.index', ['view' => 'archived', 'search' => $search]) }}"
-                class="justify-center px-4 py-2.5 rounded-xl text-sm font-semibold transition inline-flex items-center gap-2
-                    {{ $view === 'archived' ? 'bg-charcoal text-white shadow-2xs' : 'bg-softbg text-charcoal hover:bg-gray-200' }}"
-            >
-                <span>Archived</span>
-                <span class="px-2 py-0.5 rounded-full text-xs font-bold {{ $view === 'archived' ? 'bg-white/20 text-white' : 'bg-white text-gray-600' }}">
-                    {{ $archivedCount }}
-                </span>
-            </a>
-        </div>
+                <!-- Rest Day Toggle -->
+                <label class="flex items-center justify-between p-3.5 rounded-xl bg-softbg border border-gray-200 cursor-pointer">
+                    <span class="text-sm font-bold text-charcoal">Set as Rest Day (No Shift)</span>
+                    <input type="checkbox" name="is_rest" value="1" x-model="cellForm.is_rest" class="w-4 h-4 rounded text-forest focus:ring-forest">
+                </label>
 
-        <!-- Inline Search + Add Employee Button -->
-        <div class="flex flex-col sm:flex-row items-stretch sm:items-center gap-2.5">
-            <form method="GET" action="{{ route('admin.employees.index') }}" class="relative flex-1 sm:w-72">
-                <input type="hidden" name="view" value="{{ $view }}">
-                <input
-                    type="text"
-                    name="search"
-                    value="{{ $search }}"
-                    placeholder="Search name, email, QR, PIN..."
-                    class="w-full pl-4 pr-14 py-2.5 bg-softbg border border-gray-300 rounded-xl text-sm text-charcoal focus:bg-white focus:outline-none focus:border-problue transition"
-                >
-                <div class="absolute inset-y-0 right-3 flex items-center gap-1.5">
-                    @if($search !== '')
-                        <a
-                            href="{{ route('admin.employees.index', ['view' => $view]) }}"
-                            title="Clear search"
-                            class="text-gray-400 hover:text-alertred text-sm font-bold px-1"
-                        >
-                            ✕
-                        </a>
-                    @endif
-                    <button
-                        type="submit"
-                        aria-label="Search"
-                        class="text-gray-500 hover:text-charcoal cursor-pointer"
-                    >
-                        <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
-                            <path stroke-linecap="round" stroke-linejoin="round" d="M21 21l-4.35-4.35M17 11a6 6 0 11-12 0 6 6 0 0112 0z"/>
-                        </svg>
+                <div x-show="!cellForm.is_rest" class="space-y-4">
+                    <!-- Quick Shift Presets -->
+                    <div>
+                        <span class="block text-xs font-bold uppercase tracking-wider text-gray-500 mb-2">Quick Shift Presets</span>
+                        <div class="grid grid-cols-3 gap-2">
+                            <button type="button" @click="cellForm.start_time = '07:00'; cellForm.end_time = '16:30'" class="px-2.5 py-2.5 rounded-xl bg-forest/10 hover:bg-forest/20 text-forest text-xs font-bold cursor-pointer">
+                                7:00 – 4:30
+                            </button>
+                            <button type="button" @click="cellForm.start_time = '07:00'; cellForm.end_time = '12:00'" class="px-2.5 py-2.5 rounded-xl bg-softbg hover:bg-gray-200 text-charcoal text-xs font-semibold cursor-pointer">
+                                7:00 – 12:00
+                            </button>
+                            <button type="button" @click="cellForm.start_time = '13:00'; cellForm.end_time = '16:30'" class="px-2.5 py-2.5 rounded-xl bg-softbg hover:bg-gray-200 text-charcoal text-xs font-semibold cursor-pointer">
+                                1:00 – 4:30
+                            </button>
+                        </div>
+                    </div>
+
+                    <div class="grid grid-cols-2 gap-3">
+                        <div>
+                            <label class="block text-sm font-bold text-charcoal mb-1.5">Start Time</label>
+                            <input type="time" name="start_time" x-model="cellForm.start_time" :required="!cellForm.is_rest" class="w-full px-3.5 py-2.5 bg-softbg border border-gray-300 rounded-xl text-sm font-mono">
+                        </div>
+                        <div>
+                            <label class="block text-sm font-bold text-charcoal mb-1.5">End Time</label>
+                            <input type="time" name="end_time" x-model="cellForm.end_time" :required="!cellForm.is_rest" class="w-full px-3.5 py-2.5 bg-softbg border border-gray-300 rounded-xl text-sm font-mono">
+                        </div>
+                    </div>
+
+                    <div>
+                        <label class="block text-sm font-bold text-charcoal mb-1.5">Grace Period (Minutes)</label>
+                        <input type="number" name="grace_period_minutes" x-model="cellForm.grace_period_minutes" min="0" max="120" class="w-full px-3.5 py-2.5 bg-softbg border border-gray-300 rounded-xl text-sm">
+                    </div>
+                </div>
+
+                <div class="flex items-center justify-end gap-2.5 pt-3 border-t border-gray-100">
+                    <button type="button" @click="cellModalOpen = false" class="px-4 py-2.5 rounded-xl bg-softbg hover:bg-gray-200 text-charcoal text-sm font-semibold cursor-pointer">
+                        Cancel
+                    </button>
+                    <button type="submit" class="px-5 py-2.5 rounded-xl bg-forest hover:bg-forest-dark text-white text-sm font-bold shadow-sm cursor-pointer">
+                        Save Shift
                     </button>
                 </div>
             </form>
-
-            @if($view === 'active')
-                <button
-                    type="button"
-                    @click="openAddModal()"
-                    class="justify-center px-5 py-2.5 bg-forest hover:bg-forest-dark text-white text-sm font-bold rounded-xl shadow-xs transition cursor-pointer inline-flex items-center gap-2 shrink-0"
-                >
-                    <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2.5" viewBox="0 0 24 24">
-                        <path stroke-linecap="round" stroke-linejoin="round" d="M12 4v16m8-8H4"/>
-                    </svg>
-                    <span>Add Employee</span>
-                </button>
-            @endif
         </div>
     </div>
 
     <!-- =================================================================== -->
-    <!-- EMPLOYEE LIST CONTAINER                                             -->
+    <!-- MODAL 2: PER-EMPLOYEE FULL WEEK EDITOR (MONDAY – SATURDAY)          -->
     <!-- =================================================================== -->
-    <div class="bg-white rounded-2xl shadow-sm border border-gray-200 overflow-visible">
+    <div
+        x-show="empWeekModalOpen"
+        x-cloak
+        class="fixed inset-0 !mt-0 z-50 flex items-center justify-center bg-black/50 backdrop-blur-xs p-3 sm:p-4 overflow-y-auto"
+        @keydown.escape.window="empWeekModalOpen = false"
+    >
+        <div @click.outside="empWeekModalOpen = false" class="bg-white rounded-2xl shadow-xl border border-gray-200 w-full max-w-xl my-auto p-5 sm:p-6 space-y-4">
+            <div class="flex items-center justify-between border-b border-gray-100 pb-3.5">
+                <div>
+                    <h3 class="text-lg font-bold text-charcoal">Edit Weekly Schedule (Mon–Sat)</h3>
+                    <p class="text-sm text-forest font-semibold" x-text="empWeekForm.employee_name"></p>
+                </div>
+                <button type="button" @click="empWeekModalOpen = false" class="w-9 h-9 rounded-lg hover:bg-gray-100 text-gray-400 hover:text-charcoal text-lg font-bold flex items-center justify-center cursor-pointer">✕</button>
+            </div>
 
-        <!-- MOBILE & TABLET VIEW: STACKED EMPLOYEE CARDS -->
-        <div class="lg:hidden divide-y divide-gray-200">
-            @forelse($employees as $emp)
-                @php [$photoUrl, $initials] = $resolveAvatar($emp); @endphp
-                <div x-data="{ showQr: false, showPin: false }" class="p-4 flex items-start justify-between gap-3">
-                    <div class="flex items-start gap-3 min-w-0 flex-1">
-                        <!-- Avatar / Initials -->
-                        <div class="relative w-11 h-11 rounded-full bg-forest/15 text-forest font-extrabold text-sm flex items-center justify-center shrink-0 overflow-hidden border border-forest/20 mt-0.5">
-                            <span>{{ $initials }}</span>
-                            @if($photoUrl)
-                                <img
-                                    src="{{ $photoUrl }}"
-                                    alt="{{ $emp->full_name }}"
-                                    onerror="this.remove()"
-                                    class="absolute inset-0 w-full h-full object-cover"
-                                >
-                            @endif
+            <form method="POST" action="{{ $schedulesStoreUrl }}" class="space-y-4">
+                @csrf
+                <input type="hidden" name="mode" value="employee_week">
+                <input type="hidden" name="employee_id" :value="empWeekForm.employee_id">
+
+                <div class="flex flex-wrap items-center justify-between gap-2.5 bg-softbg p-3.5 rounded-xl border border-gray-200">
+                    <div class="flex items-center gap-2.5">
+                        <label class="text-sm font-bold text-charcoal">Grace (mins):</label>
+                        <input type="number" name="grace_period_minutes" x-model="empWeekForm.grace_period_minutes" min="0" max="120" class="w-20 px-3 py-1.5 bg-white border border-gray-300 rounded-lg text-sm font-bold">
+                    </div>
+                    <button type="button" @click="applyStandardMonSat()" class="px-3.5 py-2 rounded-xl bg-forest/15 hover:bg-forest/25 text-forest text-xs font-bold cursor-pointer">
+                        Fill All Mon–Sat (7:00 – 4:30)
+                    </button>
+                </div>
+
+                <div class="space-y-2.5 max-h-[55vh] overflow-y-auto pr-1">
+                    @foreach($daysOfWeek as $day)
+                        <div class="p-3.5 rounded-xl border border-gray-200 flex flex-col sm:flex-row sm:items-center sm:justify-between gap-2.5"
+                             :class="empWeekForm.week['{{ $day }}']?.active ? 'bg-white' : 'bg-gray-50'">
+                            <div class="flex items-center justify-between">
+                                <label class="inline-flex items-center gap-2.5 cursor-pointer min-w-[130px]">
+                                    <input type="checkbox" name="week[{{ $day }}][active]" value="1" x-model="empWeekForm.week['{{ $day }}'].active" class="w-4 h-4 rounded text-forest focus:ring-forest">
+                                    <span class="text-sm font-bold text-charcoal">{{ $day }}</span>
+                                </label>
+                                <span x-show="!empWeekForm.week['{{ $day }}']?.active" class="sm:hidden text-sm font-medium text-gray-400">
+                                    Rest Day
+                                </span>
+                            </div>
+
+                            <div class="flex items-center gap-2" x-show="empWeekForm.week['{{ $day }}']?.active">
+                                <input type="time" name="week[{{ $day }}][start_time]" x-model="empWeekForm.week['{{ $day }}'].start_time" class="flex-1 sm:flex-initial px-3 py-2 bg-softbg border border-gray-300 rounded-xl text-sm font-mono">
+                                <span class="text-sm text-gray-500">to</span>
+                                <input type="time" name="week[{{ $day }}][end_time]" x-model="empWeekForm.week['{{ $day }}'].end_time" class="flex-1 sm:flex-initial px-3 py-2 bg-softbg border border-gray-300 rounded-xl text-sm font-mono">
+                            </div>
+
+                            <span x-show="!empWeekForm.week['{{ $day }}']?.active" class="hidden sm:inline text-sm font-medium text-gray-400">
+                                Rest Day
+                            </span>
                         </div>
+                    @endforeach
+                </div>
 
-                        <div class="min-w-0 flex-1 space-y-1.5">
-                            <div class="min-w-0">
-                                <p class="font-bold text-base text-charcoal truncate">{{ $emp->full_name }}</p>
-                                <p class="text-sm text-gray-500 truncate">
-                                    {{ $emp->position }}
-                                    @if($emp->contact_number)
-                                        <span class="text-gray-300 mx-1">&bull;</span>
-                                        <span class="text-gray-500">{{ $emp->contact_number }}</span>
-                                    @endif
-                                </p>
-                                <p class="text-xs text-problue font-medium truncate mt-0.5">
-                                    {{ $emp->user?->email ?? ($emp->email ?? 'No login email') }}
-                                </p>
-                            </div>
+                <div class="flex items-center justify-end gap-2.5 pt-3 border-t border-gray-100">
+                    <button type="button" @click="empWeekModalOpen = false" class="px-4 py-2.5 rounded-xl bg-softbg hover:bg-gray-200 text-charcoal text-sm font-semibold cursor-pointer">
+                        Cancel
+                    </button>
+                    <button type="submit" class="px-5 py-2.5 rounded-xl bg-forest hover:bg-forest-dark text-white text-sm font-bold shadow-sm cursor-pointer">
+                        Save Mon–Sat Schedule
+                    </button>
+                </div>
+            </form>
+        </div>
+    </div>
 
-                            <!-- QR & 6-Digit PIN Pills with Show/Hide Eye Buttons -->
-                            <div class="flex flex-wrap items-center gap-2 pt-1">
-                                <span class="inline-flex items-center gap-1.5 font-mono text-xs font-bold px-2.5 py-1 rounded-lg bg-softbg border border-gray-200 text-charcoal">
-                                    <span x-text="showQr ? {{ \Illuminate\Support\Js::from($emp->qr_code) }} : '••••••••'">••••••••</span>
-                                    <button
-                                        type="button"
-                                        @click="showQr = !showQr"
-                                        :aria-label="showQr ? 'Hide QR code' : 'Show QR code'"
-                                        class="text-gray-500 hover:text-charcoal cursor-pointer"
-                                    >
-                                        <svg x-show="!showQr" class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
-                                            <path stroke-linecap="round" stroke-linejoin="round" d="M15 12a3 3 0 11-6 0 3 3 0 016 0z"/>
-                                            <path stroke-linecap="round" stroke-linejoin="round" d="M2.458 12C3.732 7.943 7.523 5 12 5c4.478 0 8.268 2.943 9.542 7-1.274 4.057-5.064 7-9.542 7-4.477 0-8.268-2.943-9.542-7z"/>
-                                        </svg>
-                                        <svg x-show="showQr" x-cloak class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
-                                            <path stroke-linecap="round" stroke-linejoin="round" d="M13.875 18.825A10.05 10.05 0 0112 19c-4.478 0-8.268-2.943-9.543-7a9.97 9.97 0 011.563-3.029m5.858.908a3 3 0 114.243 4.243M9.878 9.878l4.242 4.242M9.88 9.88l-3.29-3.29m7.532 7.532l3.29 3.29M3 3l3.59 3.59m0 0A9.953 9.953 0 0112 5c4.478 0 8.268 2.943 9.543 7a10.025 10.025 0 01-4.132 5.411m0 0L21 21"/>
-                                        </svg>
-                                    </button>
-                                </span>
+    <!-- =================================================================== -->
+    <!-- MODAL 3: SET DAILY ROSTER / BULK DISPATCH (WITH STAFF SEARCH)       -->
+    <!-- =================================================================== -->
+    <div
+        x-show="dispatchModalOpen"
+        x-cloak
+        class="fixed inset-0 !mt-0 z-50 flex items-center justify-center bg-black/50 backdrop-blur-xs p-3 sm:p-4 overflow-y-auto"
+        @keydown.escape.window="dispatchModalOpen = false"
+    >
+        <div @click.outside="dispatchModalOpen = false" class="bg-white rounded-2xl shadow-xl border border-gray-200 w-full max-w-xl my-auto p-5 sm:p-6 space-y-4">
+            <div class="flex items-center justify-between border-b border-gray-100 pb-3.5">
+                <div>
+                    <h3 class="text-lg font-bold text-charcoal">Set Daily Roster (Mon–Sat)</h3>
+                    <p class="text-sm text-gray-500">Assign shift hours to selected staff for chosen operating days.</p>
+                </div>
+                <button type="button" @click="dispatchModalOpen = false" class="w-9 h-9 rounded-lg hover:bg-gray-100 text-gray-400 hover:text-charcoal text-lg font-bold flex items-center justify-center cursor-pointer">✕</button>
+            </div>
 
-                                <span class="inline-flex items-center gap-1.5 font-mono text-xs font-bold px-2.5 py-1 rounded-lg bg-success/10 border border-forest/15 text-forest">
-                                    <span>PIN: <span x-text="showPin ? {{ \Illuminate\Support\Js::from($emp->pin_code) }} : '••••••'">••••••</span></span>
-                                    <button
-                                        type="button"
-                                        @click="showPin = !showPin"
-                                        :aria-label="showPin ? 'Hide PIN' : 'Show PIN'"
-                                        class="text-forest/70 hover:text-forest cursor-pointer"
-                                    >
-                                        <svg x-show="!showPin" class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
-                                            <path stroke-linecap="round" stroke-linejoin="round" d="M15 12a3 3 0 11-6 0 3 3 0 016 0z"/>
-                                            <path stroke-linecap="round" stroke-linejoin="round" d="M2.458 12C3.732 7.943 7.523 5 12 5c4.478 0 8.268 2.943 9.542 7-1.274 4.057-5.064 7-9.542 7-4.477 0-8.268-2.943-9.542-7z"/>
-                                        </svg>
-                                        <svg x-show="showPin" x-cloak class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
-                                            <path stroke-linecap="round" stroke-linejoin="round" d="M13.875 18.825A10.05 10.05 0 0112 19c-4.478 0-8.268-2.943-9.543-7a9.97 9.97 0 011.563-3.029m5.858.908a3 3 0 114.243 4.243M9.878 9.878l4.242 4.242M9.88 9.88l-3.29-3.29m7.532 7.532l3.29 3.29M3 3l3.59 3.59m0 0A9.953 9.953 0 0112 5c4.478 0 8.268 2.943 9.543 7a10.025 10.025 0 01-4.132 5.411m0 0L21 21"/>
-                                        </svg>
-                                    </button>
-                                </span>
-                            </div>
+            <form method="POST" action="{{ $schedulesStoreUrl }}" class="space-y-4">
+                @csrf
+                <input type="hidden" name="mode" value="daily_dispatch">
+
+                <!-- Operating Days Selection (Mon–Sat) -->
+                <div>
+                    <div class="flex flex-wrap items-center justify-between gap-2 mb-2">
+                        <label class="text-sm font-bold text-charcoal">1. Select Operating Day(s) *</label>
+                        <div class="flex items-center gap-1.5 text-xs">
+                            @if($todayIsOperating)
+                                <button type="button" @click="dispatchForm.days = ['{{ $todayName }}']" class="px-2.5 py-1 rounded-lg bg-softbg hover:bg-gray-200 font-semibold text-charcoal cursor-pointer">Today</button>
+                            @endif
+                            @if($tomorrowIsOperating)
+                                <button type="button" @click="dispatchForm.days = ['{{ $tomorrowName }}']" class="px-2.5 py-1 rounded-lg bg-softbg hover:bg-gray-200 font-semibold text-charcoal cursor-pointer">Tomorrow</button>
+                            @endif
+                            <button type="button" @click="dispatchForm.days = [...daysOfWeek]" class="px-2.5 py-1 rounded-lg bg-forest/10 hover:bg-forest/20 font-bold text-forest cursor-pointer">All Mon–Sat</button>
                         </div>
                     </div>
 
-                    <!-- Horizontal 3-Dots Action Dropdown -->
-                    <div x-data="{ open: false }" @keydown.escape.window="open = false" class="relative shrink-0">
+                    <div class="grid grid-cols-3 sm:grid-cols-6 gap-2">
+                        @foreach($daysOfWeek as $day)
+                            <label class="cursor-pointer">
+                                <input type="checkbox" name="days[]" value="{{ $day }}" x-model="dispatchForm.days" class="peer sr-only">
+                                <div class="py-2.5 px-2 rounded-xl border border-gray-200 bg-softbg text-center text-sm font-bold text-charcoal peer-checked:bg-forest peer-checked:text-white peer-checked:border-forest transition">
+                                    {{ substr($day, 0, 3) }}
+                                </div>
+                            </label>
+                        @endforeach
+                    </div>
+                </div>
+
+                <!-- Shift Hours & Presets -->
+                <div class="space-y-2.5">
+                    <div class="flex flex-wrap items-center justify-between gap-2">
+                        <label class="text-sm font-bold text-charcoal">2. Shift Hours *</label>
+                        <div class="flex items-center gap-1.5">
+                            <button type="button" @click="dispatchForm.start_time='07:00'; dispatchForm.end_time='16:30'" class="px-2.5 py-1 rounded-lg bg-forest/10 text-forest text-xs font-bold cursor-pointer">7:00–4:30</button>
+                            <button type="button" @click="dispatchForm.start_time='07:00'; dispatchForm.end_time='12:00'" class="px-2.5 py-1 rounded-lg bg-softbg text-charcoal text-xs font-semibold cursor-pointer">7:00–12:00</button>
+                            <button type="button" @click="dispatchForm.start_time='13:00'; dispatchForm.end_time='16:30'" class="px-2.5 py-1 rounded-lg bg-softbg text-charcoal text-xs font-semibold cursor-pointer">1:00–4:30</button>
+                        </div>
+                    </div>
+
+                    <div class="grid grid-cols-3 gap-2.5">
+                        <div>
+                            <span class="block text-xs font-semibold text-gray-500 mb-1">Start</span>
+                            <input type="time" name="start_time" x-model="dispatchForm.start_time" required class="w-full px-3 py-2.5 bg-softbg border border-gray-300 rounded-xl text-sm font-mono">
+                        </div>
+                        <div>
+                            <span class="block text-xs font-semibold text-gray-500 mb-1">End</span>
+                            <input type="time" name="end_time" x-model="dispatchForm.end_time" required class="w-full px-3 py-2.5 bg-softbg border border-gray-300 rounded-xl text-sm font-mono">
+                        </div>
+                        <div>
+                            <span class="block text-xs font-semibold text-gray-500 mb-1">Grace (m)</span>
+                            <input type="number" name="grace_period_minutes" x-model="dispatchForm.grace_period_minutes" min="0" max="120" class="w-full px-3 py-2.5 bg-softbg border border-gray-300 rounded-xl text-sm">
+                        </div>
+                    </div>
+                </div>
+
+                <!-- Employee Selection with Live Search -->
+                <div>
+                    <div class="flex flex-wrap items-center justify-between gap-2 mb-2">
+                        <label class="text-sm font-bold text-charcoal">
+                            3. Select Staff (<span x-text="dispatchForm.employee_ids.length"></span> selected) *
+                        </label>
+                        <div class="flex items-center gap-2 text-xs">
+                            <button
+                                type="button"
+                                @click="selectVisibleDispatchStaff()"
+                                class="text-problue font-bold hover:underline cursor-pointer"
+                                x-text="dispatchSearch.trim() !== '' ? 'Select Visible' : 'Select All'"
+                            ></button>
+                            <span class="text-gray-300">|</span>
+                            <button type="button" @click="dispatchForm.employee_ids = []" class="text-gray-500 font-semibold hover:underline cursor-pointer">Clear</button>
+                        </div>
+                    </div>
+
+                    <!-- Search Bar inside Set Daily Roster -->
+                    <div class="relative mb-2.5">
+                        <svg class="w-4 h-4 text-gray-400 absolute left-3.5 top-1/2 -translate-y-1/2 pointer-events-none" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+                            <path stroke-linecap="round" stroke-linejoin="round" d="M21 21l-4.35-4.35m0 0A7.5 7.5 0 103.5 10.5a7.5 7.5 0 0013.15 6.15z"/>
+                        </svg>
+                        <input
+                            type="text"
+                            x-model="dispatchSearch"
+                            placeholder="Search staff by name or position..."
+                            class="w-full pl-10 pr-8 py-2.5 bg-softbg border border-gray-300 rounded-xl text-sm text-charcoal focus:bg-white focus:outline-none focus:border-forest"
+                        >
                         <button
                             type="button"
-                            @click="open = !open"
-                            aria-label="Employee actions"
-                            class="w-10 h-10 inline-flex items-center justify-center rounded-xl text-gray-500 hover:text-charcoal hover:bg-gray-100 focus:outline-none transition cursor-pointer"
+                            x-show="dispatchSearch.trim() !== ''"
+                            x-cloak
+                            @click="dispatchSearch = ''"
+                            aria-label="Clear staff search"
+                            class="absolute right-3 top-1/2 -translate-y-1/2 text-gray-400 hover:text-charcoal text-sm font-bold cursor-pointer"
                         >
-                            <svg class="w-6 h-6" fill="currentColor" viewBox="0 0 20 20">
-                                <path d="M6 10a2 2 0 11-4 0 2 2 0 014 0zM12 10a2 2 0 11-4 0 2 2 0 014 0zM16 12a2 2 0 100-4 2 2 0 000 4z"/>
-                            </svg>
+                            ✕
                         </button>
+                    </div>
+
+                    <div class="max-h-48 overflow-y-auto border border-gray-200 rounded-xl divide-y divide-gray-100">
+                        @foreach($allEmployees as $emp)
+                            <label
+                                x-show="matchesDispatchSearch('{{ $emp->id }}')"
+                                class="flex items-center justify-between px-4 py-3 hover:bg-softbg cursor-pointer"
+                            >
+                                <div class="flex items-center gap-3 min-w-0">
+                                    <input type="checkbox" name="employee_ids[]" value="{{ $emp->id }}" x-model="dispatchForm.employee_ids" class="w-4 h-4 rounded text-forest focus:ring-forest">
+                                    <span class="text-sm font-semibold text-charcoal truncate">{{ $emp->full_name }}</span>
+                                </div>
+                                <span class="text-xs text-gray-500 shrink-0 ml-2">{{ $emp->position }}</span>
+                            </label>
+                        @endforeach
 
                         <div
-                            x-show="open"
+                            x-show="visibleDispatchStaffCount() === 0"
                             x-cloak
-                            @click.outside="open = false"
-                            x-transition:enter="transition ease-out duration-100"
-                            x-transition:enter-start="transform opacity-0 scale-95"
-                            x-transition:enter-end="transform opacity-100 scale-100"
-                            x-transition:leave="transition ease-in duration-75"
-                            x-transition:leave-start="transform opacity-100 scale-100"
-                            x-transition:leave-end="transform opacity-0 scale-95"
-                            class="absolute right-0 z-40 w-48 rounded-xl bg-white shadow-lg border border-gray-200 py-1.5 text-left
-                                   {{ ($loop->remaining < 2 && $loop->count > 2) ? 'bottom-full mb-1.5 origin-bottom-right' : 'top-full mt-1.5 origin-top-right' }}"
+                            class="px-4 py-6 text-center text-sm text-gray-500"
                         >
-                            @if($view === 'active')
-                                <button
-                                    type="button"
-                                    @click="open = false; openEditModal({
-                                        updateUrl: '{{ route('admin.employees.update', $emp->id) }}',
-                                        full_name: {{ \Illuminate\Support\Js::from($emp->full_name) }},
-                                        position: {{ \Illuminate\Support\Js::from($emp->position) }},
-                                        email: {{ \Illuminate\Support\Js::from($emp->user?->email ?? ($emp->email ?? '')) }},
-                                        contact_number: {{ \Illuminate\Support\Js::from($emp->contact_number ?? '') }},
-                                        date_hired: '{{ $emp->date_hired ? \Carbon\Carbon::parse($emp->date_hired)->format('Y-m-d') : '' }}',
-                                        photo_url: {{ \Illuminate\Support\Js::from($photoUrl) }},
-                                        initials: {{ \Illuminate\Support\Js::from($initials) }}
-                                    })"
-                                    class="w-full px-4 py-2.5 text-sm font-semibold text-charcoal hover:bg-softbg flex items-center gap-2.5 cursor-pointer"
-                                >
-                                    <svg class="w-4 h-4 text-gray-500" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
-                                        <path stroke-linecap="round" stroke-linejoin="round" d="M11 5H6a2 2 0 00-2 2v11a2 2 0 002 2h11a2 2 0 002-2v-5m-1.414-9.414a2 2 0 112.828 2.828L11.828 15H9v-2.828l8.586-8.586z"/>
-                                    </svg>
-                                    <span>Edit Details</span>
-                                </button>
-
-                                <a
-                                    href="{{ route('admin.employees.id-card', $emp->id) }}"
-                                    target="_blank"
-                                    @click="open = false"
-                                    class="w-full px-4 py-2.5 text-sm font-semibold text-problue hover:bg-softbg flex items-center gap-2.5"
-                                >
-                                    <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
-                                        <path stroke-linecap="round" stroke-linejoin="round" d="M10 6H5a2 2 0 00-2 2v9a2 2 0 002 2h14a2 2 0 002-2V8a2 2 0 00-2-2h-5m-4 0V5a2 2 0 114 0v1m-4 0a2 2 0 104 0m-5 8a2 2 0 100-4 2 2 0 000 4zm0 0c1.306 0 2.417.835 2.83 2M9 14a3.001 3.001 0 00-2.83 2M15 11h3m-3 4h2"/>
-                                    </svg>
-                                    <span>QR ID Card</span>
-                                </a>
-
-                                <div class="my-1 border-t border-gray-100"></div>
-
-                                <button
-                                    type="button"
-                                    @click="open = false; openArchiveModal({
-                                        archiveUrl: '{{ route('admin.employees.destroy', $emp->id) }}',
-                                        full_name: {{ \Illuminate\Support\Js::from($emp->full_name) }},
-                                        position: {{ \Illuminate\Support\Js::from($emp->position) }},
-                                        qr_code: {{ \Illuminate\Support\Js::from($emp->qr_code) }}
-                                    })"
-                                    class="w-full px-4 py-2.5 text-sm font-semibold text-alertred hover:bg-alertred/10 flex items-center gap-2.5 cursor-pointer"
-                                >
-                                    <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
-                                        <path stroke-linecap="round" stroke-linejoin="round" d="M5 8h14M5 8a2 2 0 110-4h14a2 2 0 110 4M5 8v10a2 2 0 002 2h10a2 2 0 002-2V8m-9 4h4"/>
-                                    </svg>
-                                    <span>Archive Staff</span>
-                                </button>
-                            @else
-                                <form method="POST" action="{{ route('admin.archives.restore', $emp->id) }}">
-                                    @csrf
-                                    <button
-                                        type="submit"
-                                        class="w-full px-4 py-2.5 text-sm font-semibold text-forest hover:bg-softbg flex items-center gap-2.5 cursor-pointer"
-                                    >
-                                        <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
-                                            <path stroke-linecap="round" stroke-linejoin="round" d="M4 4v5h.582m15.356 2A8.001 8.001 0 004.582 9m0 0H9m11 11v-5h-.581m0 0a8.003 8.003 0 01-15.357-2m15.357 2H15"/>
-                                        </svg>
-                                        <span>Restore Staff</span>
-                                    </button>
-                                </form>
-                            @endif
+                            No staff matching "<span class="font-semibold text-charcoal" x-text="dispatchSearch"></span>" found.
                         </div>
                     </div>
+
+                    <label class="mt-3 flex items-center gap-2.5 text-sm text-gray-600 cursor-pointer">
+                        <input type="checkbox" name="replace_unselected" value="1" class="w-4 h-4 rounded text-forest focus:ring-forest">
+                        <span>Set unchecked employees to <strong>Rest Day</strong> on the selected day(s)</span>
+                    </label>
                 </div>
-            @empty
-                <div class="px-5 py-12 text-center text-base text-gray-500">
-                    No {{ $view }} employees found{{ $search !== '' ? ' matching "' . $search . '"' : '' }}.
+
+                <div class="flex items-center justify-end gap-2.5 pt-3 border-t border-gray-100">
+                    <button type="button" @click="dispatchModalOpen = false" class="px-4 py-2.5 rounded-xl bg-softbg hover:bg-gray-200 text-charcoal text-sm font-semibold cursor-pointer">
+                        Cancel
+                    </button>
+                    <button type="submit" class="px-5 py-2.5 rounded-xl bg-forest hover:bg-forest-dark text-white text-sm font-bold shadow-sm cursor-pointer">
+                        Apply Roster
+                    </button>
                 </div>
-            @endforelse
+            </form>
         </div>
+    </div>
 
-        <!-- DESKTOP VIEW: STREAMLINED 6-COLUMN EMPLOYEES TABLE (FITS 100% WIDTH) -->
-        <div class="hidden lg:block overflow-visible">
-            <table class="w-full table-fixed text-left border-collapse">
-                <thead>
-                    <tr class="bg-gray-50 border-b border-gray-200 text-xs uppercase tracking-wider text-gray-600 font-bold">
-                        <th class="w-[26%] px-3.5 xl:px-5 py-4 rounded-tl-2xl">Employee</th>
-                        <th class="w-[24%] px-3.5 xl:px-5 py-4">Role &amp; Login</th>
-                        <th class="w-[17%] px-3 xl:px-5 py-4">QR Code</th>
-                        <th class="w-[13%] px-3 xl:px-5 py-4">6-Digit PIN</th>
-                        <th class="w-[12%] px-3 xl:px-5 py-4">Date Hired</th>
-                        <th class="w-[8%] px-2 xl:px-4 py-4 text-center rounded-tr-2xl">Actions</th>
-                    </tr>
-                </thead>
-                <tbody class="divide-y divide-gray-100 text-sm text-charcoal">
-                    @forelse($employees as $emp)
-                        @php [$photoUrl, $initials] = $resolveAvatar($emp); @endphp
-                        <tr x-data="{ showQr: false, showPin: false }" class="hover:bg-softbg/60 transition">
-                            <!-- Employee Avatar, Name & Contact -->
-                            <td class="px-3.5 xl:px-5 py-4">
-                                <div class="flex items-center gap-3 min-w-0">
-                                    <div class="relative w-10 h-10 rounded-full bg-forest/15 text-forest font-extrabold text-sm flex items-center justify-center shrink-0 overflow-hidden border border-forest/20">
-                                        <span>{{ $initials }}</span>
-                                        @if($photoUrl)
-                                            <img
-                                                src="{{ $photoUrl }}"
-                                                alt="{{ $emp->full_name }}"
-                                                onerror="this.remove()"
-                                                class="absolute inset-0 w-full h-full object-cover"
-                                            >
-                                        @endif
-                                    </div>
+    <!-- =================================================================== -->
+    <!-- MODAL 4: COPY DAY ROSTER (MON–SAT ONLY)                             -->
+    <!-- =================================================================== -->
+    <div
+        x-show="copyDayModalOpen"
+        x-cloak
+        class="fixed inset-0 !mt-0 z-50 flex items-center justify-center bg-black/50 backdrop-blur-xs p-3 sm:p-4"
+        @keydown.escape.window="copyDayModalOpen = false"
+    >
+        <div @click.outside="copyDayModalOpen = false" class="bg-white rounded-2xl shadow-xl border border-gray-200 w-full max-w-md p-5 sm:p-6 space-y-4">
+            <div class="flex items-center justify-between border-b border-gray-100 pb-3.5">
+                <h3 class="text-lg font-bold text-charcoal">Copy Day Roster (Mon–Sat)</h3>
+                <button type="button" @click="copyDayModalOpen = false" class="w-9 h-9 rounded-lg hover:bg-gray-100 text-gray-400 hover:text-charcoal text-lg font-bold flex items-center justify-center cursor-pointer">✕</button>
+            </div>
 
-                                    <div class="min-w-0 flex-1">
-                                        <p class="text-base font-bold text-charcoal leading-snug truncate" title="{{ $emp->full_name }}">
-                                            {{ $emp->full_name }}
-                                        </p>
-                                        @if($emp->contact_number)
-                                            <p class="text-sm text-gray-500 mt-0.5 truncate">{{ $emp->contact_number }}</p>
-                                        @endif
-                                    </div>
+            <form method="POST" action="{{ $schedulesCopyUrl }}" class="space-y-4">
+                @csrf
+                <input type="hidden" name="copy_mode" value="day">
+
+                <div>
+                    <label class="block text-sm font-bold text-charcoal mb-1.5">Copy From Day *</label>
+                    <select name="source_day" x-model="copyDayForm.source_day" class="w-full px-3.5 py-2.5 bg-softbg border border-gray-300 rounded-xl text-sm text-charcoal">
+                        @foreach($daysOfWeek as $day)
+                            <option value="{{ $day }}">{{ $day }}</option>
+                        @endforeach
+                    </select>
+                </div>
+
+                <div>
+                    <label class="block text-sm font-bold text-charcoal mb-2">Copy Onto Target Day(s) *</label>
+                    <div class="grid grid-cols-3 gap-2">
+                        @foreach($daysOfWeek as $day)
+                            <label class="cursor-pointer" :class="copyDayForm.source_day === '{{ $day }}' ? 'opacity-40 pointer-events-none' : ''">
+                                <input type="checkbox" name="target_days[]" value="{{ $day }}" :disabled="copyDayForm.source_day === '{{ $day }}'" class="peer sr-only">
+                                <div class="py-2.5 px-2 rounded-xl border border-gray-200 bg-softbg text-center text-sm font-bold text-charcoal peer-checked:bg-problue peer-checked:text-white peer-checked:border-problue transition">
+                                    {{ $day }}
                                 </div>
-                            </td>
+                            </label>
+                        @endforeach
+                    </div>
+                </div>
 
-                            <!-- Position & Portal Login Email -->
-                            <td class="px-3.5 xl:px-5 py-4">
-                                <p class="text-sm font-semibold text-charcoal truncate" title="{{ $emp->position }}">
-                                    {{ $emp->position }}
-                                </p>
-                                <p class="text-sm text-problue font-medium mt-0.5 truncate" title="{{ $emp->user?->email ?? ($emp->email ?? '—') }}">
-                                    {{ $emp->user?->email ?? ($emp->email ?? '—') }}
-                                </p>
-                            </td>
+                <div class="flex items-center justify-end gap-2.5 pt-3 border-t border-gray-100">
+                    <button type="button" @click="copyDayModalOpen = false" class="px-4 py-2.5 rounded-xl bg-softbg hover:bg-gray-200 text-charcoal text-sm font-semibold cursor-pointer">
+                        Cancel
+                    </button>
+                    <button type="submit" class="px-5 py-2.5 rounded-xl bg-problue hover:bg-blue-700 text-white text-sm font-bold shadow-sm cursor-pointer">
+                        Copy Roster
+                    </button>
+                </div>
+            </form>
+        </div>
+    </div>
 
-                            <!-- QR Code Cell (Hidden by Default + Eye Toggle) -->
-                            <td class="px-3 xl:px-5 py-4 font-mono text-sm font-semibold whitespace-nowrap">
-                                <div class="inline-flex items-center gap-1.5 px-2.5 py-1.5 rounded-lg bg-softbg border border-gray-200 max-w-full">
-                                    <span class="truncate" x-text="showQr ? {{ \Illuminate\Support\Js::from($emp->qr_code) }} : '••••••••'">••••••••</span>
-                                    <button
-                                        type="button"
-                                        @click="showQr = !showQr"
-                                        :title="showQr ? 'Hide QR Code' : 'Show QR Code'"
-                                        :aria-label="showQr ? 'Hide QR Code' : 'Show QR Code'"
-                                        class="text-gray-500 hover:text-charcoal transition cursor-pointer shrink-0"
-                                    >
-                                        <svg x-show="!showQr" class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
-                                            <path stroke-linecap="round" stroke-linejoin="round" d="M15 12a3 3 0 11-6 0 3 3 0 016 0z"/>
-                                            <path stroke-linecap="round" stroke-linejoin="round" d="M2.458 12C3.732 7.943 7.523 5 12 5c4.478 0 8.268 2.943 9.542 7-1.274 4.057-5.064 7-9.542 7-4.477 0-8.268-2.943-9.542-7z"/>
-                                        </svg>
-                                        <svg x-show="showQr" x-cloak class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
-                                            <path stroke-linecap="round" stroke-linejoin="round" d="M13.875 18.825A10.05 10.05 0 0112 19c-4.478 0-8.268-2.943-9.543-7a9.97 9.97 0 011.563-3.029m5.858.908a3 3 0 114.243 4.243M9.878 9.878l4.242 4.242M9.88 9.88l-3.29-3.29m7.532 7.532l3.29 3.29M3 3l3.59 3.59m0 0A9.953 9.953 0 0112 5c4.478 0 8.268 2.943 9.543 7a10.025 10.025 0 01-4.132 5.411m0 0L21 21"/>
-                                        </svg>
-                                    </button>
-                                </div>
-                            </td>
+    <!-- =================================================================== -->
+    <!-- MODAL 5: COPY EMPLOYEE SCHEDULE TO COWORKERS                        -->
+    <!-- =================================================================== -->
+    <div
+        x-show="copyEmpModalOpen"
+        x-cloak
+        class="fixed inset-0 !mt-0 z-50 flex items-center justify-center bg-black/50 backdrop-blur-xs p-3 sm:p-4"
+        @keydown.escape.window="copyEmpModalOpen = false"
+    >
+        <div @click.outside="copyEmpModalOpen = false" class="bg-white rounded-2xl shadow-xl border border-gray-200 w-full max-w-md p-5 sm:p-6 space-y-4">
+            <div class="flex items-center justify-between border-b border-gray-100 pb-3.5">
+                <h3 class="text-lg font-bold text-charcoal">Copy Schedule to Coworkers</h3>
+                <button type="button" @click="copyEmpModalOpen = false" class="w-9 h-9 rounded-lg hover:bg-gray-100 text-gray-400 hover:text-charcoal text-lg font-bold flex items-center justify-center cursor-pointer">✕</button>
+            </div>
 
-                            <!-- 6-Digit PIN Cell (Hidden by Default + Eye Toggle) -->
-                            <td class="px-3 xl:px-5 py-4 font-mono text-sm font-bold text-forest whitespace-nowrap">
-                                <div class="inline-flex items-center gap-1.5 px-2.5 py-1.5 rounded-lg bg-success/10 border border-forest/15">
-                                    <span x-text="showPin ? {{ \Illuminate\Support\Js::from($emp->pin_code) }} : '••••••'">••••••</span>
-                                    <button
-                                        type="button"
-                                        @click="showPin = !showPin"
-                                        :title="showPin ? 'Hide 6-Digit PIN' : 'Show 6-Digit PIN'"
-                                        :aria-label="showPin ? 'Hide 6-Digit PIN' : 'Show 6-Digit PIN'"
-                                        class="text-forest/70 hover:text-forest transition cursor-pointer shrink-0"
-                                    >
-                                        <svg x-show="!showPin" class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
-                                            <path stroke-linecap="round" stroke-linejoin="round" d="M15 12a3 3 0 11-6 0 3 3 0 016 0z"/>
-                                            <path stroke-linecap="round" stroke-linejoin="round" d="M2.458 12C3.732 7.943 7.523 5 12 5c4.478 0 8.268 2.943 9.542 7-1.274 4.057-5.064 7-9.542 7-4.477 0-8.268-2.943-9.542-7z"/>
-                                        </svg>
-                                        <svg x-show="showPin" x-cloak class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
-                                            <path stroke-linecap="round" stroke-linejoin="round" d="M13.875 18.825A10.05 10.05 0 0112 19c-4.478 0-8.268-2.943-9.543-7a9.97 9.97 0 011.563-3.029m5.858.908a3 3 0 114.243 4.243M9.878 9.878l4.242 4.242M9.88 9.88l-3.29-3.29m7.532 7.532l3.29 3.29M3 3l3.59 3.59m0 0A9.953 9.953 0 0112 5c4.478 0 8.268 2.943 9.543 7a10.025 10.025 0 01-4.132 5.411m0 0L21 21"/>
-                                        </svg>
-                                    </button>
-                                </div>
-                            </td>
+            <form method="POST" action="{{ $schedulesCopyUrl }}" class="space-y-4">
+                @csrf
+                <input type="hidden" name="copy_mode" value="employee">
 
-                            <!-- Date Hired -->
-                            <td class="px-3 xl:px-5 py-4 text-sm text-gray-600 whitespace-nowrap">
-                                {{ $emp->date_hired ? \Carbon\Carbon::parse($emp->date_hired)->format('M d, Y') : '—' }}
-                            </td>
+                <div>
+                    <label class="block text-sm font-bold text-charcoal mb-1.5">Copy From Employee *</label>
+                    <select name="source_employee_id" x-model="copyEmpForm.source_employee_id" class="w-full px-3.5 py-2.5 bg-softbg border border-gray-300 rounded-xl text-sm text-charcoal">
+                        @foreach($allEmployees as $emp)
+                            <option value="{{ $emp->id }}">{{ $emp->full_name }}</option>
+                        @endforeach
+                    </select>
+                </div>
 
-                            <!-- Centered Horizontal 3-Dots Action Dropdown -->
-                            <td class="px-2 xl:px-4 py-4 whitespace-nowrap text-center">
-                                <div x-data="{ open: false }" @keydown.escape.window="open = false" class="relative inline-flex justify-center">
-                                    <button
-                                        type="button"
-                                        @click="open = !open"
-                                        aria-label="Employee actions"
-                                        class="w-9 h-9 inline-flex items-center justify-center rounded-xl text-gray-500 hover:text-charcoal hover:bg-gray-100 focus:outline-none focus:ring-2 focus:ring-forest/30 transition cursor-pointer"
-                                    >
-                                        <svg class="w-5 h-5" fill="currentColor" viewBox="0 0 20 20">
-                                            <path d="M6 10a2 2 0 11-4 0 2 2 0 014 0zM12 10a2 2 0 11-4 0 2 2 0 014 0zM16 12a2 2 0 100-4 2 2 0 000 4z"/>
-                                        </svg>
-                                    </button>
+                <div>
+                    <label class="block text-sm font-bold text-charcoal mb-2">Apply to Coworker(s) *</label>
+                    <div class="max-h-48 overflow-y-auto border border-gray-200 rounded-xl divide-y divide-gray-100">
+                        @foreach($allEmployees as $emp)
+                            <label class="flex items-center gap-3 px-4 py-3 hover:bg-softbg cursor-pointer"
+                                   x-show="copyEmpForm.source_employee_id !== '{{ $emp->id }}'">
+                                <input type="checkbox" name="target_employee_ids[]" value="{{ $emp->id }}" class="w-4 h-4 rounded text-problue focus:ring-problue">
+                                <span class="text-sm font-semibold text-charcoal">{{ $emp->full_name }}</span>
+                            </label>
+                        @endforeach
+                    </div>
+                </div>
 
-                                    <div
-                                        x-show="open"
-                                        x-cloak
-                                        @click.outside="open = false"
-                                        x-transition:enter="transition ease-out duration-100"
-                                        x-transition:enter-start="transform opacity-0 scale-95"
-                                        x-transition:enter-end="transform opacity-100 scale-100"
-                                        x-transition:leave="transition ease-in duration-75"
-                                        x-transition:leave-start="transform opacity-100 scale-100"
-                                        x-transition:leave-end="transform opacity-0 scale-95"
-                                        class="absolute right-0 z-40 w-48 rounded-xl bg-white shadow-lg border border-gray-200 py-1.5 text-left
-                                               {{ ($loop->remaining < 2 && $loop->count > 2) ? 'bottom-full mb-1.5 origin-bottom-right' : 'top-full mt-1.5 origin-top-right' }}"
-                                    >
-                                        @if($view === 'active')
-                                            <button
-                                                type="button"
-                                                @click="open = false; openEditModal({
-                                                    updateUrl: '{{ route('admin.employees.update', $emp->id) }}',
-                                                    full_name: {{ \Illuminate\Support\Js::from($emp->full_name) }},
-                                                    position: {{ \Illuminate\Support\Js::from($emp->position) }},
-                                                    email: {{ \Illuminate\Support\Js::from($emp->user?->email ?? ($emp->email ?? '')) }},
-                                                    contact_number: {{ \Illuminate\Support\Js::from($emp->contact_number ?? '') }},
-                                                    date_hired: '{{ $emp->date_hired ? \Carbon\Carbon::parse($emp->date_hired)->format('Y-m-d') : '' }}',
-                                                    photo_url: {{ \Illuminate\Support\Js::from($photoUrl) }},
-                                                    initials: {{ \Illuminate\Support\Js::from($initials) }}
-                                                })"
-                                                class="w-full px-4 py-2.5 text-sm font-semibold text-charcoal hover:bg-softbg flex items-center gap-2.5 cursor-pointer"
-                                            >
-                                                <svg class="w-4 h-4 text-gray-500" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
-                                                    <path stroke-linecap="round" stroke-linejoin="round" d="M11 5H6a2 2 0 00-2 2v11a2 2 0 002 2h11a2 2 0 002-2v-5m-1.414-9.414a2 2 0 112.828 2.828L11.828 15H9v-2.828l8.586-8.586z"/>
-                                                </svg>
-                                                <span>Edit Details</span>
-                                            </button>
+                <div class="flex items-center justify-end gap-2.5 pt-3 border-t border-gray-100">
+                    <button type="button" @click="copyEmpModalOpen = false" class="px-4 py-2.5 rounded-xl bg-softbg hover:bg-gray-200 text-charcoal text-sm font-semibold cursor-pointer">
+                        Cancel
+                    </button>
+                    <button type="submit" class="px-5 py-2.5 rounded-xl bg-problue hover:bg-blue-700 text-white text-sm font-bold shadow-sm cursor-pointer">
+                        Copy Schedule
+                    </button>
+                </div>
+            </form>
+        </div>
+    </div>
 
-                                            <a
-                                                href="{{ route('admin.employees.id-card', $emp->id) }}"
-                                                target="_blank"
-                                                @click="open = false"
-                                                class="w-full px-4 py-2.5 text-sm font-semibold text-problue hover:bg-softbg flex items-center gap-2.5"
-                                            >
-                                                <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
-                                                    <path stroke-linecap="round" stroke-linejoin="round" d="M10 6H5a2 2 0 00-2 2v9a2 2 0 002 2h14a2 2 0 002-2V8a2 2 0 00-2-2h-5m-4 0V5a2 2 0 114 0v1m-4 0a2 2 0 104 0m-5 8a2 2 0 100-4 2 2 0 000 4zm0 0c1.306 0 2.417.835 2.83 2M9 14a3.001 3.001 0 00-2.83 2M15 11h3m-3 4h2"/>
-                                                </svg>
-                                                <span>QR ID Card</span>
-                                            </a>
+    <!-- =================================================================== -->
+    <!-- MODAL 6: CLEAR SHIFTS CONFIRMATION                                  -->
+    <!-- =================================================================== -->
+    <div
+        x-show="clearModalOpen"
+        x-cloak
+        class="fixed inset-0 !mt-0 z-50 flex items-center justify-center bg-black/50 backdrop-blur-xs p-3 sm:p-4"
+        @keydown.escape.window="clearModalOpen = false"
+    >
+        <div @click.outside="clearModalOpen = false" class="bg-white rounded-2xl shadow-xl border border-gray-200 w-full max-w-sm p-5 sm:p-6 space-y-4">
+            <h3 class="text-lg font-bold text-charcoal">Clear Scheduled Shifts?</h3>
+            <p class="text-sm text-gray-600 leading-relaxed">
+                Are you sure you want to remove all Mon–Sat shifts for <strong class="text-charcoal" x-text="clearForm.target_label"></strong>?
+            </p>
 
-                                            <div class="my-1 border-t border-gray-100"></div>
+            <form method="POST" action="{{ $schedulesCopyUrl }}" class="flex items-center justify-end gap-2.5 pt-2">
+                @csrf
+                <input type="hidden" name="copy_mode" value="clear">
+                <input type="hidden" name="employee_id" :value="clearForm.employee_id">
 
-                                            <button
-                                                type="button"
-                                                @click="open = false; openArchiveModal({
-                                                    archiveUrl: '{{ route('admin.employees.destroy', $emp->id) }}',
-                                                    full_name: {{ \Illuminate\Support\Js::from($emp->full_name) }},
-                                                    position: {{ \Illuminate\Support\Js::from($emp->position) }},
-                                                    qr_code: {{ \Illuminate\Support\Js::from($emp->qr_code) }}
-                                                })"
-                                                class="w-full px-4 py-2.5 text-sm font-semibold text-alertred hover:bg-alertred/10 flex items-center gap-2.5 cursor-pointer"
-                                            >
-                                                <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
-                                                    <path stroke-linecap="round" stroke-linejoin="round" d="M5 8h14M5 8a2 2 0 110-4h14a2 2 0 110 4M5 8v10a2 2 0 002 2h10a2 2 0 002-2V8m-9 4h4"/>
+                <button type="button" @click="clearModalOpen = false" class="px-4 py-2.5 rounded-xl bg-softbg hover:bg-gray-200 text-charcoal text-sm font-semibold cursor-pointer">
+                    Cancel
+                </button>
+                <button type="submit" class="px-4 py-2.5 rounded-xl bg-alertred hover:bg-red-700 text-white text-sm font-bold shadow-sm cursor-pointer">
+                    Yes, Clear Shifts
+                </button>
+            </form>
+        </div>
+    </div>
+
+</div>
+
+<style>
+    [x-cloak] { display: none !important; }
+    .no-scrollbar::-webkit-scrollbar { display: none; }
+    .no-scrollbar { -ms-overflow-style: none; scrollbar-width: none; }
+</style>
+
+<script>
+function dailyScheduleBoard(config) {
+    return {
+        allIds: config.allIds || [],
+        searchableStaff: config.searchableStaff || [],
+        daysOfWeek: config.daysOfWeek || ['Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday'],
+        todayName: config.todayName || 'Monday',
+        tomorrowName: config.tomorrowName || 'Tuesday',
+        defaultDispatchDays: config.defaultDispatchDays || ['Monday'],
+        mobileDayFilter: 'all',
+
+        cellModalOpen: false,
+        cellForm: {
+            employee_id: '',
+            employee_name: '',
+            day_of_week: 'Monday',
+            date_label: '',
+            is_rest: false,
+            start_time: '07:00',
+            end_time: '16:30',
+            grace_period_minutes: 15,
+        },
+
+        empWeekModalOpen: false,
+        empWeekForm: {
+            employee_id: '',
+            employee_name: '',
+            grace_period_minutes: 15,
+            week: {},
+        },
+
+        dispatchModalOpen: false,
+        dispatchSearch: '',
+        dispatchForm: {
+            days: config.defaultDispatchDays || ['Monday'],
+            start_time: '07:00',
+            end_time: '16:30',
+            grace_period_minutes: 15,
+            employee_ids: [],
+        },
+
+        copyDayModalOpen: false,
+        copyDayForm: {
+            source_day: config.todayName || 'Monday',
+        },
+
+        copyEmpModalOpen: false,
+        copyEmpForm: {
+            source_employee_id: '',
+        },
+
+        clearModalOpen: false,
+        clearForm: {
+            employee_id: '',
+            target_label: 'All Employees',
+        },
+
+        matchesDispatchSearch(empId) {
+            const term = (this.dispatchSearch || '').trim().toLowerCase();
+            if (!term) return true;
+            const staff = this.searchableStaff.find((s) => s.id === String(empId));
+            if (!staff) return true;
+            return staff.name.includes(term) || staff.position.includes(term);
+        },
+
+        visibleDispatchStaffCount() {
+            const term = (this.dispatchSearch || '').trim().toLowerCase();
+            if (!term) return this.searchableStaff.length;
+            return this.searchableStaff.filter((s) => s.name.includes(term) || s.position.includes(term)).length;
+        },
+
+        selectVisibleDispatchStaff() {
+            const term = (this.dispatchSearch || '').trim().toLowerCase();
+            if (!term) {
+                this.dispatchForm.employee_ids = [...this.allIds];
+                return;
+            }
+            const visibleIds = this.searchableStaff
+                .filter((s) => s.name.includes(term) || s.position.includes(term))
+                .map((s) => s.id);
+            const merged = new Set([...this.dispatchForm.employee_ids.map(String), ...visibleIds]);
+            this.dispatchForm.employee_ids = Array.from(merged);
+        },
+
+        openCellModal(payload) {
+            this.cellForm = { ...payload };
+            this.cellModalOpen = true;
+        },
+
+        openEmployeeWeekModal(payload) {
+            this.empWeekForm = {
+                employee_id: payload.employee_id,
+                employee_name: payload.employee_name,
+                grace_period_minutes: payload.grace_period_minutes ?? 15,
+                week: JSON.parse(JSON.stringify(payload.week || {})),
+            };
+            this.empWeekModalOpen = true;
+        },
+
+        applyStandardMonSat() {
+            this.daysOfWeek.forEach((day) => {
+                this.empWeekForm.week[day] = {
+                    active: true,
+                    start_time: '07:00',
+                    end_time: '16:30',
+                };
+            });
+        },
+
+        openDispatchModal(days) {
+            this.dispatchSearch = '';
+            this.dispatchForm.days = Array.isArray(days) && days.length ? [...days] : [...this.defaultDispatchDays];
+            this.dispatchForm.employee_ids = [];
+            this.dispatchModalOpen = true;
+        },
+
+        openCopyDayModal() {
+            this.copyDayForm.source_day = this.todayName;
+            this.copyDayModalOpen = true;
+        },
+
+        openCopyEmployeeModal(empId) {
+            this.copyEmpForm.source_employee_id = String(empId);
+            this.copyEmpModalOpen = true;
+        },
+
+        openClearModal(empId, label) {
+            this.clearForm.employee_id = empId ? String(empId) : '';
+            this.clearForm.target_label = label || 'All Employees';
+            this.clearModalOpen = true;
+        },
+    };
+}
+</script>
+@endsection
 yushie@Samsung:/opt/lampp/htdocs/wangjeetime$ 

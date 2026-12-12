@@ -1,7 +1,7 @@
 @extends('layouts.app')
 
 @section('title', 'Schedules')
-@section('page-title', 'Daily & Weekly Schedule Board')
+@section('page-title', 'Schedule Board')
 
 @section('content')
 @php
@@ -88,12 +88,12 @@
     <!-- =================================================================== -->
     <!-- UNIFIED SCHEDULE COMMAND BAR                                        -->
     <!-- =================================================================== -->
-    <div class="bg-white rounded-2xl shadow-sm border border-gray-200 p-4 sm:p-5 space-y-4">
+    <div class="bg-white rounded-2xl shadow-sm border border-gray-200 p-4 sm:p-5 space-y-3.5">
 
         <!-- Row 1: Duty Summary Badges + Primary Roster Actions -->
-        <div class="flex flex-col lg:flex-row lg:items-center lg:justify-between gap-3.5">
+        <div class="flex flex-col lg:flex-row lg:items-center lg:justify-between gap-3">
             <div class="grid grid-cols-2 sm:flex sm:flex-wrap items-stretch sm:items-center gap-2.5 min-w-0">
-                <div class="min-w-0 px-3.5 py-2.5 rounded-xl bg-forest/10 border border-forest/20 flex flex-col sm:flex-row sm:items-center justify-center sm:justify-start gap-1 sm:gap-2.5">
+                <div class="min-w-0 px-3 sm:px-3.5 py-2.5 rounded-xl bg-forest/10 border border-forest/20 flex flex-col sm:flex-row sm:items-center justify-center sm:justify-start gap-0.5 sm:gap-2.5">
                     <span class="text-xs font-bold uppercase tracking-wider text-forest truncate">
                         {{ $todayIsOperating ? 'Duty • ' . substr($todayName, 0, 3) : substr($todayName, 0, 3) }}
                     </span>
@@ -106,24 +106,24 @@
                     @endif
                 </div>
 
-                <div class="min-w-0 px-3.5 py-2.5 rounded-xl bg-softbg border border-gray-200/80 flex flex-col sm:flex-row sm:items-center justify-center sm:justify-start gap-1 sm:gap-2.5">
+                <div class="min-w-0 px-3 sm:px-3.5 py-2.5 rounded-xl bg-softbg border border-gray-200/80 flex flex-col sm:flex-row sm:items-center justify-center sm:justify-start gap-0.5 sm:gap-2.5">
                     <span class="text-xs font-bold uppercase tracking-wider text-gray-500 truncate">
                         Mon–Sat Hours
                     </span>
-                    <span class="text-sm font-bold text-charcoal leading-tight truncate">
+                    <span class="text-xs sm:text-sm font-bold text-charcoal leading-tight whitespace-nowrap">
                         7:00 AM – 4:30 PM
                     </span>
                 </div>
             </div>
 
             <!-- Action Buttons -->
-            <div class="grid grid-cols-2 sm:flex sm:flex-wrap items-center gap-2.5">
+            <div class="grid grid-cols-2 sm:flex sm:flex-wrap items-center gap-2 sm:gap-2.5">
                 <button
                     type="button"
                     @click="openDispatchModal(defaultDispatchDays)"
-                    class="col-span-2 sm:col-span-1 justify-center px-5 py-3 bg-forest hover:bg-forest-dark text-white text-sm font-bold rounded-xl shadow-xs transition cursor-pointer inline-flex items-center gap-2"
+                    class="col-span-2 sm:col-span-1 justify-center px-4 sm:px-5 py-2.5 sm:py-3 bg-forest hover:bg-forest-dark text-white text-sm font-bold rounded-xl shadow-xs transition cursor-pointer inline-flex items-center gap-2 whitespace-nowrap"
                 >
-                    <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2.5" viewBox="0 0 24 24">
+                    <svg class="w-4 h-4 shrink-0" fill="none" stroke="currentColor" stroke-width="2.5" viewBox="0 0 24 24">
                         <path stroke-linecap="round" stroke-linejoin="round" d="M12 4v16m8-8H4"/>
                     </svg>
                     <span>Set Daily Roster</span>
@@ -132,7 +132,7 @@
                 <button
                     type="button"
                     @click="openCopyDayModal()"
-                    class="justify-center px-4 py-3 bg-softbg hover:bg-gray-200 border border-gray-300 text-charcoal text-sm font-semibold rounded-xl transition cursor-pointer inline-flex items-center gap-2"
+                    class="justify-center px-3 sm:px-4 py-2.5 sm:py-3 bg-softbg hover:bg-gray-200 border border-gray-300 text-charcoal text-sm font-semibold rounded-xl transition cursor-pointer inline-flex items-center gap-1.5 sm:gap-2 whitespace-nowrap"
                 >
                     <svg class="w-4 h-4 text-problue shrink-0" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
                         <path stroke-linecap="round" stroke-linejoin="round" d="M8 16H6a2 2 0 01-2-2V6a2 2 0 012-2h8a2 2 0 012 2v2m-6 12h8a2 2 0 002-2v-8a2 2 0 00-2-2h-8a2 2 0 00-2 2v8a2 2 0 002 2z"/>
@@ -143,7 +143,7 @@
                 <button
                     type="button"
                     @click="openClearModal(null, 'All Employees')"
-                    class="justify-center px-4 py-3 bg-softbg hover:bg-alertred/10 border border-gray-300 hover:border-alertred/30 text-gray-700 hover:text-alertred text-sm font-semibold rounded-xl transition cursor-pointer inline-flex items-center gap-2"
+                    class="justify-center px-3 sm:px-4 py-2.5 sm:py-3 bg-softbg hover:bg-alertred/10 border border-gray-300 hover:border-alertred/30 text-gray-700 hover:text-alertred text-sm font-semibold rounded-xl transition cursor-pointer inline-flex items-center gap-1.5 sm:gap-2 whitespace-nowrap"
                 >
                     <svg class="w-4 h-4 shrink-0" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
                         <path stroke-linecap="round" stroke-linejoin="round" d="M19 7l-.867 12.142A2 2 0 0116.138 21H7.862a2 2 0 01-1.995-1.858L5 7m5 4v6m4-6v6m1-10V4a1 1 0 00-1-1h-4a1 1 0 00-1 1v3M4 7h16"/>
@@ -154,14 +154,14 @@
         </div>
 
         <!-- Row 2: Search Input + Mobile Day Switcher -->
-        <div class="pt-3.5 border-t border-gray-100 flex flex-col lg:flex-row lg:items-center lg:justify-between gap-3">
+        <div class="pt-3 border-t border-gray-100 flex flex-col lg:flex-row lg:items-center lg:justify-between gap-3">
             <form method="GET" action="{{ $schedulesIndexUrl }}" class="relative w-full lg:max-w-sm">
                 <input
                     type="text"
                     name="search"
                     value="{{ $search }}"
                     placeholder="Filter employee or role..."
-                    class="w-full pl-4 pr-14 py-2.5 bg-softbg border border-gray-300 rounded-xl text-sm text-charcoal focus:bg-white focus:outline-none focus:border-problue transition"
+                    class="w-full pl-3.5 pr-12 py-2.5 bg-softbg border border-gray-300 rounded-xl text-sm text-charcoal focus:bg-white focus:outline-none focus:border-problue transition"
                 >
                 <div class="absolute inset-y-0 right-3 flex items-center gap-1.5">
                     @if($search !== '')
@@ -185,15 +185,15 @@
                 </div>
             </form>
 
-            <!-- Mobile Day Filter Pills -->
-            <div class="lg:hidden flex items-center gap-1.5 overflow-x-auto no-scrollbar">
+            <!-- Mobile Day Filter Grid (All Week + Mon–Sat visible with zero horizontal clipping) -->
+            <div class="lg:hidden grid grid-cols-4 gap-1.5">
                 <button
                     type="button"
                     @click="mobileDayFilter = 'all'"
                     :class="mobileDayFilter === 'all'
                         ? 'bg-forest text-white shadow-2xs'
                         : 'bg-softbg text-charcoal hover:bg-gray-200'"
-                    class="px-3.5 py-2 rounded-xl text-sm font-bold whitespace-nowrap transition cursor-pointer shrink-0"
+                    class="col-span-2 px-3 py-2 rounded-xl text-xs sm:text-sm font-bold whitespace-nowrap transition cursor-pointer text-center"
                 >
                     All Week
                 </button>
@@ -205,12 +205,12 @@
                         :class="mobileDayFilter === '{{ $meta['name'] }}'
                             ? 'bg-forest text-white shadow-2xs'
                             : 'bg-softbg text-charcoal hover:bg-gray-200'"
-                        class="px-3.5 py-2 rounded-xl text-sm font-bold whitespace-nowrap transition cursor-pointer shrink-0 inline-flex items-center gap-1.5"
+                        class="px-2 py-2 rounded-xl text-xs sm:text-sm font-bold whitespace-nowrap transition cursor-pointer inline-flex items-center justify-center gap-1"
                     >
                         <span>{{ $meta['short'] }}</span>
                         @if($meta['is_today'])
                             <span
-                                class="w-1.5 h-1.5 rounded-full"
+                                class="w-1.5 h-1.5 rounded-full shrink-0"
                                 :class="mobileDayFilter === '{{ $meta['name'] }}' ? 'bg-white' : 'bg-forest'"
                             ></span>
                         @endif
@@ -243,19 +243,19 @@
                 @endphp
                 <div class="p-4 space-y-3">
                     <!-- Employee Header -->
-                    <div class="flex items-center justify-between gap-2">
-                        <div class="min-w-0">
-                            <div class="flex items-center gap-2">
-                                <p class="font-bold text-base text-charcoal truncate">{{ $emp->full_name }}</p>
-                                <span class="px-2.5 py-0.5 rounded-full text-xs font-bold shrink-0 {{ $assignedCount > 0 ? 'bg-forest/10 text-forest' : 'bg-gray-100 text-gray-500' }}">
+                    <div class="flex items-start justify-between gap-2">
+                        <div class="min-w-0 flex-1">
+                            <p class="font-bold text-base text-charcoal leading-snug break-words">{{ $emp->full_name }}</p>
+                            <div class="flex flex-wrap items-center gap-1.5 mt-0.5">
+                                <span class="text-sm text-gray-500">{{ $emp->position }}</span>
+                                <span class="px-2 py-0.5 rounded-full text-xs font-bold shrink-0 {{ $assignedCount > 0 ? 'bg-forest/10 text-forest' : 'bg-gray-100 text-gray-500' }}">
                                     {{ $assignedCount }}/6d
                                 </span>
                             </div>
-                            <p class="text-sm text-gray-500 truncate">{{ $emp->position }}</p>
                         </div>
 
                         <!-- Horizontal 3-Dots Dropdown -->
-                        <div x-data="{ open: false }" @keydown.escape.window="open = false" class="relative shrink-0">
+                        <div x-data="{ open: false }" @keydown.escape.window="open = false" class="relative shrink-0 -mr-1.5">
                             <button
                                 type="button"
                                 @click="open = !open"
@@ -306,7 +306,7 @@
                     </div>
 
                     <!-- MODE A: ALL WEEK COMPACT 3x2 MON–SAT GRID -->
-                    <div x-show="mobileDayFilter === 'all'" class="grid grid-cols-3 gap-2">
+                    <div x-show="mobileDayFilter === 'all'" class="grid grid-cols-3 gap-1.5 sm:gap-2">
                         @foreach($weekDaysMeta as $meta)
                             @php
                                 $day  = $meta['name'];
@@ -324,26 +324,26 @@
                                     end_time: '{{ $slot ? \Carbon\Carbon::parse($slot->end_time)->format('H:i') : '16:30' }}',
                                     grace_period_minutes: {{ (int) ($slot?->grace_period_minutes ?? 15) }}
                                 })"
-                                class="p-2.5 rounded-xl border text-left transition cursor-pointer
+                                class="p-2 sm:p-2.5 rounded-xl border text-left transition cursor-pointer min-w-0
                                 {{ $meta['is_today'] ? 'ring-2 ring-forest/35 ' : '' }}
                                 {{ $slot ? 'bg-forest/5 border-forest/25 active:bg-forest/15' : 'bg-softbg/70 border-gray-200 active:bg-gray-200' }}"
                             >
                                 <div class="flex items-center justify-between gap-1">
-                                    <span class="text-xs font-extrabold uppercase {{ $meta['is_today'] ? 'text-forest' : 'text-gray-600' }}">
+                                    <span class="text-[11px] font-extrabold uppercase whitespace-nowrap {{ $meta['is_today'] ? 'text-forest' : 'text-gray-600' }}">
                                         {{ $meta['short'] }}
                                     </span>
-                                    <span class="text-xs text-gray-400 font-mono">{{ $meta['date_label'] }}</span>
+                                    <span class="text-[11px] text-gray-400 font-mono whitespace-nowrap">{{ $meta['date_label'] }}</span>
                                 </div>
 
                                 @if($slot)
-                                    <p class="font-mono text-sm font-extrabold text-charcoal mt-1 leading-tight">
+                                    <p class="font-mono text-xs sm:text-sm font-extrabold text-charcoal mt-1.5 leading-tight whitespace-nowrap">
                                         {{ \Carbon\Carbon::parse($slot->start_time)->format('g:i A') }}
                                     </p>
-                                    <p class="font-mono text-xs text-gray-600 leading-tight mt-0.5">
+                                    <p class="font-mono text-[11px] sm:text-xs text-gray-600 leading-tight mt-0.5 whitespace-nowrap">
                                         {{ \Carbon\Carbon::parse($slot->end_time)->format('g:i A') }}
                                     </p>
                                 @else
-                                    <p class="text-sm font-medium text-gray-300 mt-1.5">&mdash;</p>
+                                    <p class="text-xs font-medium text-gray-400 mt-2">Rest</p>
                                 @endif
                             </button>
                         @endforeach
@@ -369,22 +369,22 @@
                                 end_time: '{{ $slot ? \Carbon\Carbon::parse($slot->end_time)->format('H:i') : '16:30' }}',
                                 grace_period_minutes: {{ (int) ($slot?->grace_period_minutes ?? 15) }}
                             })"
-                            class="w-full px-4 py-3 rounded-xl border flex items-center justify-between gap-2 transition cursor-pointer
+                            class="w-full px-3.5 py-3 rounded-xl border flex items-center justify-between gap-3 transition cursor-pointer text-left
                             {{ $slot ? 'bg-forest/10 border-forest/30 text-charcoal' : 'bg-softbg border-dashed border-gray-300 text-gray-500' }}"
                         >
-                            <div class="flex items-center gap-2.5">
-                                <span class="text-sm font-extrabold uppercase {{ $meta['is_today'] ? 'text-forest' : 'text-gray-600' }}">
-                                    {{ $meta['short'] }} ({{ $meta['date_label'] }})
-                                </span>
+                            <div class="min-w-0 flex-1">
+                                <p class="text-xs font-extrabold uppercase tracking-wider whitespace-nowrap {{ $meta['is_today'] ? 'text-forest' : 'text-gray-500' }}">
+                                    {{ $meta['short'] }} &bull; {{ $meta['date_label'] }}
+                                </p>
                                 @if($slot)
-                                    <span class="font-mono text-sm font-bold text-forest">
+                                    <p class="font-mono text-sm font-extrabold text-forest mt-0.5 whitespace-nowrap">
                                         {{ \Carbon\Carbon::parse($slot->start_time)->format('g:i A') }} – {{ \Carbon\Carbon::parse($slot->end_time)->format('g:i A') }}
-                                    </span>
+                                    </p>
                                 @else
-                                    <span class="text-sm font-medium text-gray-400">Rest Day</span>
+                                    <p class="text-sm font-medium text-gray-400 mt-0.5">Rest Day</p>
                                 @endif
                             </div>
-                            <span class="text-xs font-bold {{ $slot ? 'text-forest' : 'text-problue' }}">
+                            <span class="px-3 py-1.5 rounded-lg bg-white border text-xs font-bold shrink-0 whitespace-nowrap {{ $slot ? 'border-forest/20 text-forest' : 'border-gray-200 text-problue' }}">
                                 {{ $slot ? 'Edit' : '+ Assign' }}
                             </span>
                         </button>

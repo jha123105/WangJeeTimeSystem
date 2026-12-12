@@ -67,13 +67,13 @@
     <!-- =================================================================== -->
     <!-- UNIFIED TOP ACTION & SEARCH BAR                                     -->
     <!-- =================================================================== -->
-    <div class="bg-white rounded-2xl shadow-sm border border-gray-200 p-4 sm:p-5 flex flex-col lg:flex-row lg:items-center lg:justify-between gap-3.5">
+    <div class="bg-white rounded-2xl shadow-sm border border-gray-200 p-4 sm:p-5 flex flex-col lg:flex-row lg:items-center lg:justify-between gap-3">
 
         <!-- Active vs. Archived Tabs -->
-        <div class="grid grid-cols-2 sm:flex items-center gap-2.5">
+        <div class="grid grid-cols-2 sm:flex items-center gap-2 sm:gap-2.5">
             <a
                 href="{{ route('admin.employees.index', ['view' => 'active', 'search' => $search]) }}"
-                class="justify-center px-4 py-2.5 rounded-xl text-sm font-semibold transition inline-flex items-center gap-2
+                class="justify-center px-2.5 sm:px-4 py-2.5 rounded-xl text-sm font-semibold whitespace-nowrap transition inline-flex items-center gap-1.5 sm:gap-2
                     {{ $view === 'active' ? 'bg-forest text-white shadow-2xs' : 'bg-softbg text-charcoal hover:bg-gray-200' }}"
             >
                 <span>Active Staff</span>
@@ -84,7 +84,7 @@
 
             <a
                 href="{{ route('admin.employees.index', ['view' => 'archived', 'search' => $search]) }}"
-                class="justify-center px-4 py-2.5 rounded-xl text-sm font-semibold transition inline-flex items-center gap-2
+                class="justify-center px-2.5 sm:px-4 py-2.5 rounded-xl text-sm font-semibold whitespace-nowrap transition inline-flex items-center gap-1.5 sm:gap-2
                     {{ $view === 'archived' ? 'bg-charcoal text-white shadow-2xs' : 'bg-softbg text-charcoal hover:bg-gray-200' }}"
             >
                 <span>Archived</span>
@@ -102,8 +102,8 @@
                     type="text"
                     name="search"
                     value="{{ $search }}"
-                    placeholder="Search name, email, QR, PIN..."
-                    class="w-full pl-4 pr-14 py-2.5 bg-softbg border border-gray-300 rounded-xl text-sm text-charcoal focus:bg-white focus:outline-none focus:border-problue transition"
+                    placeholder="Search name, QR, or PIN..."
+                    class="w-full pl-3.5 pr-12 py-2.5 bg-softbg border border-gray-300 rounded-xl text-sm text-charcoal focus:bg-white focus:outline-none focus:border-problue transition"
                 >
                 <div class="absolute inset-y-0 right-3 flex items-center gap-1.5">
                     @if($search !== '')
@@ -150,168 +150,204 @@
         <!-- MOBILE & TABLET VIEW: STACKED EMPLOYEE CARDS -->
         <div class="lg:hidden divide-y divide-gray-200">
             @forelse($employees as $emp)
-                @php [$photoUrl, $initials] = $resolveAvatar($emp); @endphp
-                <div x-data="{ showQr: false, showPin: false }" class="p-4 flex items-start justify-between gap-3">
-                    <div class="flex items-start gap-3 min-w-0 flex-1">
-                        <!-- Avatar / Initials -->
-                        <div class="relative w-11 h-11 rounded-full bg-forest/15 text-forest font-extrabold text-sm flex items-center justify-center shrink-0 overflow-hidden border border-forest/20 mt-0.5">
-                            <span>{{ $initials }}</span>
-                            @if($photoUrl)
-                                <img
-                                    src="{{ $photoUrl }}"
-                                    alt="{{ $emp->full_name }}"
-                                    onerror="this.remove()"
-                                    class="absolute inset-0 w-full h-full object-cover"
-                                >
-                            @endif
-                        </div>
-
-                        <div class="min-w-0 flex-1 space-y-1.5">
-                            <div class="min-w-0">
-                                <p class="font-bold text-base text-charcoal truncate">{{ $emp->full_name }}</p>
-                                <p class="text-sm text-gray-500 truncate">
-                                    {{ $emp->position }}
-                                    @if($emp->contact_number)
-                                        <span class="text-gray-300 mx-1">&bull;</span>
-                                        <span class="text-gray-500">{{ $emp->contact_number }}</span>
-                                    @endif
-                                </p>
-                                <p class="text-xs text-problue font-medium truncate mt-0.5">
-                                    {{ $emp->user?->email ?? ($emp->email ?? 'No login email') }}
-                                </p>
+                @php
+                    [$photoUrl, $initials] = $resolveAvatar($emp);
+                    $attendancesCount      = $emp->attendances_count ?? $emp->attendances()->count();
+                @endphp
+                <div x-data="{ showQr: false, showPin: false }" class="p-4 space-y-3">
+                    <!-- Row 1: Avatar + Full Name & Position + Action Menu -->
+                    <div class="flex items-start justify-between gap-2.5">
+                        <div class="flex items-center gap-3 min-w-0 flex-1">
+                            <div class="relative w-11 h-11 rounded-full bg-forest/15 text-forest font-extrabold text-sm flex items-center justify-center shrink-0 overflow-hidden border border-forest/20">
+                                <span>{{ $initials }}</span>
+                                @if($photoUrl)
+                                    <img
+                                        src="{{ $photoUrl }}"
+                                        alt="{{ $emp->full_name }}"
+                                        onerror="this.remove()"
+                                        class="absolute inset-0 w-full h-full object-cover"
+                                    >
+                                @endif
                             </div>
 
-                            <!-- QR & 6-Digit PIN Pills with Show/Hide Eye Buttons -->
-                            <div class="flex flex-wrap items-center gap-2 pt-1">
-                                <span class="inline-flex items-center gap-1.5 font-mono text-xs font-bold px-2.5 py-1 rounded-lg bg-softbg border border-gray-200 text-charcoal">
-                                    <span x-text="showQr ? {{ \Illuminate\Support\Js::from($emp->qr_code) }} : '••••••••'">••••••••</span>
-                                    <button
-                                        type="button"
-                                        @click="showQr = !showQr"
-                                        :aria-label="showQr ? 'Hide QR code' : 'Show QR code'"
-                                        class="text-gray-500 hover:text-charcoal cursor-pointer"
-                                    >
-                                        <svg x-show="!showQr" class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
-                                            <path stroke-linecap="round" stroke-linejoin="round" d="M15 12a3 3 0 11-6 0 3 3 0 016 0z"/>
-                                            <path stroke-linecap="round" stroke-linejoin="round" d="M2.458 12C3.732 7.943 7.523 5 12 5c4.478 0 8.268 2.943 9.542 7-1.274 4.057-5.064 7-9.542 7-4.477 0-8.268-2.943-9.542-7z"/>
-                                        </svg>
-                                        <svg x-show="showQr" x-cloak class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
-                                            <path stroke-linecap="round" stroke-linejoin="round" d="M13.875 18.825A10.05 10.05 0 0112 19c-4.478 0-8.268-2.943-9.543-7a9.97 9.97 0 011.563-3.029m5.858.908a3 3 0 114.243 4.243M9.878 9.878l4.242 4.242M9.88 9.88l-3.29-3.29m7.532 7.532l3.29 3.29M3 3l3.59 3.59m0 0A9.953 9.953 0 0112 5c4.478 0 8.268 2.943 9.543 7a10.025 10.025 0 01-4.132 5.411m0 0L21 21"/>
-                                        </svg>
-                                    </button>
-                                </span>
+                            <div class="min-w-0 flex-1">
+                                <p class="font-bold text-base text-charcoal leading-snug break-words">{{ $emp->full_name }}</p>
+                                <p class="text-sm text-gray-500 truncate mt-0.5">{{ $emp->position }}</p>
+                            </div>
+                        </div>
 
-                                <span class="inline-flex items-center gap-1.5 font-mono text-xs font-bold px-2.5 py-1 rounded-lg bg-success/10 border border-forest/15 text-forest">
-                                    <span>PIN: <span x-text="showPin ? {{ \Illuminate\Support\Js::from($emp->pin_code) }} : '••••••'">••••••</span></span>
+                        <!-- Horizontal 3-Dots Action Dropdown -->
+                        <div x-data="{ open: false }" @keydown.escape.window="open = false" class="relative shrink-0 -mr-1.5">
+                            <button
+                                type="button"
+                                @click="open = !open"
+                                aria-label="Employee actions"
+                                class="w-10 h-10 inline-flex items-center justify-center rounded-xl text-gray-500 hover:text-charcoal hover:bg-gray-100 focus:outline-none transition cursor-pointer"
+                            >
+                                <svg class="w-6 h-6" fill="currentColor" viewBox="0 0 20 20">
+                                    <path d="M6 10a2 2 0 11-4 0 2 2 0 014 0zM12 10a2 2 0 11-4 0 2 2 0 014 0zM16 12a2 2 0 100-4 2 2 0 000 4z"/>
+                                </svg>
+                            </button>
+
+                            <div
+                                x-show="open"
+                                x-cloak
+                                @click.outside="open = false"
+                                x-transition:enter="transition ease-out duration-100"
+                                x-transition:enter-start="transform opacity-0 scale-95"
+                                x-transition:enter-end="transform opacity-100 scale-100"
+                                x-transition:leave="transition ease-in duration-75"
+                                x-transition:leave-start="transform opacity-100 scale-100"
+                                x-transition:leave-end="transform opacity-0 scale-95"
+                                class="absolute right-0 z-40 w-52 rounded-xl bg-white shadow-lg border border-gray-200 py-1.5 text-left
+                                       {{ ($loop->remaining < 2 && $loop->count > 2) ? 'bottom-full mb-1.5 origin-bottom-right' : 'top-full mt-1.5 origin-top-right' }}"
+                            >
+                                @if($view === 'active')
                                     <button
                                         type="button"
-                                        @click="showPin = !showPin"
-                                        :aria-label="showPin ? 'Hide PIN' : 'Show PIN'"
-                                        class="text-forest/70 hover:text-forest cursor-pointer"
+                                        @click="open = false; openEditModal({
+                                            updateUrl: '{{ route('admin.employees.update', $emp->id) }}',
+                                            full_name: {{ \Illuminate\Support\Js::from($emp->full_name) }},
+                                            position: {{ \Illuminate\Support\Js::from($emp->position) }},
+                                            email: {{ \Illuminate\Support\Js::from($emp->user?->email ?? ($emp->email ?? '')) }},
+                                            contact_number: {{ \Illuminate\Support\Js::from($emp->contact_number ?? '') }},
+                                            date_hired: '{{ $emp->date_hired ? \Carbon\Carbon::parse($emp->date_hired)->format('Y-m-d') : '' }}',
+                                            photo_url: {{ \Illuminate\Support\Js::from($photoUrl) }},
+                                            initials: {{ \Illuminate\Support\Js::from($initials) }}
+                                        })"
+                                        class="w-full px-4 py-2.5 text-sm font-semibold text-charcoal hover:bg-softbg flex items-center gap-2.5 cursor-pointer"
                                     >
-                                        <svg x-show="!showPin" class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
-                                            <path stroke-linecap="round" stroke-linejoin="round" d="M15 12a3 3 0 11-6 0 3 3 0 016 0z"/>
-                                            <path stroke-linecap="round" stroke-linejoin="round" d="M2.458 12C3.732 7.943 7.523 5 12 5c4.478 0 8.268 2.943 9.542 7-1.274 4.057-5.064 7-9.542 7-4.477 0-8.268-2.943-9.542-7z"/>
+                                        <svg class="w-4 h-4 text-gray-500 shrink-0" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+                                            <path stroke-linecap="round" stroke-linejoin="round" d="M11 5H6a2 2 0 00-2 2v11a2 2 0 002 2h11a2 2 0 002-2v-5m-1.414-9.414a2 2 0 112.828 2.828L11.828 15H9v-2.828l8.586-8.586z"/>
                                         </svg>
-                                        <svg x-show="showPin" x-cloak class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
-                                            <path stroke-linecap="round" stroke-linejoin="round" d="M13.875 18.825A10.05 10.05 0 0112 19c-4.478 0-8.268-2.943-9.543-7a9.97 9.97 0 011.563-3.029m5.858.908a3 3 0 114.243 4.243M9.878 9.878l4.242 4.242M9.88 9.88l-3.29-3.29m7.532 7.532l3.29 3.29M3 3l3.59 3.59m0 0A9.953 9.953 0 0112 5c4.478 0 8.268 2.943 9.543 7a10.025 10.025 0 01-4.132 5.411m0 0L21 21"/>
-                                        </svg>
+                                        <span>Edit Details</span>
                                     </button>
-                                </span>
+
+                                    <a
+                                        href="{{ route('admin.employees.id-card', $emp->id) }}"
+                                        target="_blank"
+                                        @click="open = false"
+                                        class="w-full px-4 py-2.5 text-sm font-semibold text-problue hover:bg-softbg flex items-center gap-2.5"
+                                    >
+                                        <svg class="w-4 h-4 shrink-0" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+                                            <path stroke-linecap="round" stroke-linejoin="round" d="M10 6H5a2 2 0 00-2 2v9a2 2 0 002 2h14a2 2 0 002-2V8a2 2 0 00-2-2h-5m-4 0V5a2 2 0 114 0v1m-4 0a2 2 0 104 0m-5 8a2 2 0 100-4 2 2 0 000 4zm0 0c1.306 0 2.417.835 2.83 2M9 14a3.001 3.001 0 00-2.83 2M15 11h3m-3 4h2"/>
+                                        </svg>
+                                        <span>QR ID Card</span>
+                                    </a>
+
+                                    <div class="my-1 border-t border-gray-100"></div>
+
+                                    <button
+                                        type="button"
+                                        @click="open = false; openArchiveModal({
+                                            archiveUrl: '{{ route('admin.employees.destroy', $emp->id) }}',
+                                            full_name: {{ \Illuminate\Support\Js::from($emp->full_name) }},
+                                            position: {{ \Illuminate\Support\Js::from($emp->position) }},
+                                            qr_code: {{ \Illuminate\Support\Js::from($emp->qr_code) }}
+                                        })"
+                                        class="w-full px-4 py-2.5 text-sm font-semibold text-alertred hover:bg-alertred/10 flex items-center gap-2.5 cursor-pointer"
+                                    >
+                                        <svg class="w-4 h-4 shrink-0" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+                                            <path stroke-linecap="round" stroke-linejoin="round" d="M5 8h14M5 8a2 2 0 110-4h14a2 2 0 110 4M5 8v10a2 2 0 002 2h10a2 2 0 002-2V8m-9 4h4"/>
+                                        </svg>
+                                        <span>Archive Staff</span>
+                                    </button>
+                                @else
+                                    <form method="POST" action="{{ route('admin.archives.restore', $emp->id) }}">
+                                        @csrf
+                                        <button
+                                            type="submit"
+                                            class="w-full px-4 py-2.5 text-sm font-semibold text-forest hover:bg-softbg flex items-center gap-2.5 cursor-pointer"
+                                        >
+                                            <svg class="w-4 h-4 shrink-0" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+                                                <path stroke-linecap="round" stroke-linejoin="round" d="M4 4v5h.582m15.356 2A8.001 8.001 0 004.582 9m0 0H9m11 11v-5h-.581m0 0a8.003 8.003 0 01-15.357-2m15.357 2H15"/>
+                                            </svg>
+                                            <span>Restore Staff</span>
+                                        </button>
+                                    </form>
+
+                                    <div class="my-1 border-t border-gray-100"></div>
+
+                                    @if($attendancesCount === 0)
+                                        <button
+                                            type="button"
+                                            @click="open = false; openForceDeleteModal({
+                                                forceDeleteUrl: '{{ route('admin.archives.force-delete', $emp->id) }}',
+                                                full_name: {{ \Illuminate\Support\Js::from($emp->full_name) }},
+                                                position: {{ \Illuminate\Support\Js::from($emp->position) }},
+                                                qr_code: {{ \Illuminate\Support\Js::from($emp->qr_code) }}
+                                            })"
+                                            class="w-full px-4 py-2.5 text-sm font-semibold text-alertred hover:bg-alertred/10 flex items-center gap-2.5 cursor-pointer"
+                                        >
+                                            <svg class="w-4 h-4 shrink-0" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+                                                <path stroke-linecap="round" stroke-linejoin="round" d="M19 7l-.867 12.142A2 2 0 0116.138 21H7.862a2 2 0 01-1.995-1.858L5 7m5 4v6m4-6v6m1-10V4a1 1 0 00-1-1h-4a1 1 0 00-1 1v3M4 7h16"/>
+                                            </svg>
+                                            <span>Delete Permanently</span>
+                                        </button>
+                                    @else
+                                        <div class="px-4 py-2 text-xs text-gray-400 flex items-start gap-2.5 select-none">
+                                            <svg class="w-4 h-4 shrink-0 mt-0.5" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+                                                <path stroke-linecap="round" stroke-linejoin="round" d="M12 15v2m-6 4h12a2 2 0 002-2v-6a2 2 0 00-2-2H6a2 2 0 00-2 2v6a2 2 0 002 2zm10-10V7a4 4 0 00-8 0v4h8z"/>
+                                            </svg>
+                                            <div>
+                                                <span class="block font-semibold text-gray-500">Delete Locked</span>
+                                                <span class="block text-[11px] leading-tight">Has {{ $attendancesCount }} DTR {{ \Illuminate\Support\Str::plural('log', $attendancesCount) }}</span>
+                                            </div>
+                                        </div>
+                                    @endif
+                                @endif
                             </div>
                         </div>
                     </div>
 
-                    <!-- Horizontal 3-Dots Action Dropdown -->
-                    <div x-data="{ open: false }" @keydown.escape.window="open = false" class="relative shrink-0">
-                        <button
-                            type="button"
-                            @click="open = !open"
-                            aria-label="Employee actions"
-                            class="w-10 h-10 inline-flex items-center justify-center rounded-xl text-gray-500 hover:text-charcoal hover:bg-gray-100 focus:outline-none transition cursor-pointer"
-                        >
-                            <svg class="w-6 h-6" fill="currentColor" viewBox="0 0 20 20">
-                                <path d="M6 10a2 2 0 11-4 0 2 2 0 014 0zM12 10a2 2 0 11-4 0 2 2 0 014 0zM16 12a2 2 0 100-4 2 2 0 000 4z"/>
-                            </svg>
-                        </button>
+                    <!-- Row 2: Full-Width Email & Contact Details -->
+                    <div class="space-y-1 text-xs">
+                        <p class="text-problue font-medium truncate">
+                            {{ $emp->user?->email ?? ($emp->email ?? 'No login email') }}
+                        </p>
+                        @if($emp->contact_number)
+                            <p class="text-gray-500 font-medium">
+                                {{ $emp->contact_number }}
+                            </p>
+                        @endif
+                    </div>
 
-                        <div
-                            x-show="open"
-                            x-cloak
-                            @click.outside="open = false"
-                            x-transition:enter="transition ease-out duration-100"
-                            x-transition:enter-start="transform opacity-0 scale-95"
-                            x-transition:enter-end="transform opacity-100 scale-100"
-                            x-transition:leave="transition ease-in duration-75"
-                            x-transition:leave-start="transform opacity-100 scale-100"
-                            x-transition:leave-end="transform opacity-0 scale-95"
-                            class="absolute right-0 z-40 w-48 rounded-xl bg-white shadow-lg border border-gray-200 py-1.5 text-left
-                                   {{ ($loop->remaining < 2 && $loop->count > 2) ? 'bottom-full mb-1.5 origin-bottom-right' : 'top-full mt-1.5 origin-top-right' }}"
-                        >
-                            @if($view === 'active')
-                                <button
-                                    type="button"
-                                    @click="open = false; openEditModal({
-                                        updateUrl: '{{ route('admin.employees.update', $emp->id) }}',
-                                        full_name: {{ \Illuminate\Support\Js::from($emp->full_name) }},
-                                        position: {{ \Illuminate\Support\Js::from($emp->position) }},
-                                        email: {{ \Illuminate\Support\Js::from($emp->user?->email ?? ($emp->email ?? '')) }},
-                                        contact_number: {{ \Illuminate\Support\Js::from($emp->contact_number ?? '') }},
-                                        date_hired: '{{ $emp->date_hired ? \Carbon\Carbon::parse($emp->date_hired)->format('Y-m-d') : '' }}',
-                                        photo_url: {{ \Illuminate\Support\Js::from($photoUrl) }},
-                                        initials: {{ \Illuminate\Support\Js::from($initials) }}
-                                    })"
-                                    class="w-full px-4 py-2.5 text-sm font-semibold text-charcoal hover:bg-softbg flex items-center gap-2.5 cursor-pointer"
-                                >
-                                    <svg class="w-4 h-4 text-gray-500" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
-                                        <path stroke-linecap="round" stroke-linejoin="round" d="M11 5H6a2 2 0 00-2 2v11a2 2 0 002 2h11a2 2 0 002-2v-5m-1.414-9.414a2 2 0 112.828 2.828L11.828 15H9v-2.828l8.586-8.586z"/>
-                                    </svg>
-                                    <span>Edit Details</span>
-                                </button>
+                    <!-- Row 3: Side-by-Side QR & 6-Digit PIN Pills -->
+                    <div class="grid grid-cols-2 gap-2 pt-0.5">
+                        <div class="flex items-center justify-between gap-1.5 font-mono text-xs font-bold px-2.5 py-1.5 rounded-lg bg-softbg border border-gray-200 text-charcoal min-w-0">
+                            <span class="truncate" x-text="showQr ? {{ \Illuminate\Support\Js::from($emp->qr_code) }} : 'QR: ••••••'">QR: ••••••</span>
+                            <button
+                                type="button"
+                                @click="showQr = !showQr"
+                                :aria-label="showQr ? 'Hide QR code' : 'Show QR code'"
+                                class="text-gray-500 hover:text-charcoal shrink-0 cursor-pointer"
+                            >
+                                <svg x-show="!showQr" class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+                                    <path stroke-linecap="round" stroke-linejoin="round" d="M15 12a3 3 0 11-6 0 3 3 0 016 0z"/>
+                                    <path stroke-linecap="round" stroke-linejoin="round" d="M2.458 12C3.732 7.943 7.523 5 12 5c4.478 0 8.268 2.943 9.542 7-1.274 4.057-5.064 7-9.542 7-4.477 0-8.268-2.943-9.542-7z"/>
+                                </svg>
+                                <svg x-show="showQr" x-cloak class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+                                    <path stroke-linecap="round" stroke-linejoin="round" d="M13.875 18.825A10.05 10.05 0 0112 19c-4.478 0-8.268-2.943-9.543-7a9.97 9.97 0 011.563-3.029m5.858.908a3 3 0 114.243 4.243M9.878 9.878l4.242 4.242M9.88 9.88l-3.29-3.29m7.532 7.532l3.29 3.29M3 3l3.59 3.59m0 0A9.953 9.953 0 0112 5c4.478 0 8.268 2.943 9.543 7a10.025 10.025 0 01-4.132 5.411m0 0L21 21"/>
+                                </svg>
+                            </button>
+                        </div>
 
-                                <a
-                                    href="{{ route('admin.employees.id-card', $emp->id) }}"
-                                    target="_blank"
-                                    @click="open = false"
-                                    class="w-full px-4 py-2.5 text-sm font-semibold text-problue hover:bg-softbg flex items-center gap-2.5"
-                                >
-                                    <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
-                                        <path stroke-linecap="round" stroke-linejoin="round" d="M10 6H5a2 2 0 00-2 2v9a2 2 0 002 2h14a2 2 0 002-2V8a2 2 0 00-2-2h-5m-4 0V5a2 2 0 114 0v1m-4 0a2 2 0 104 0m-5 8a2 2 0 100-4 2 2 0 000 4zm0 0c1.306 0 2.417.835 2.83 2M9 14a3.001 3.001 0 00-2.83 2M15 11h3m-3 4h2"/>
-                                    </svg>
-                                    <span>QR ID Card</span>
-                                </a>
-
-                                <div class="my-1 border-t border-gray-100"></div>
-
-                                <button
-                                    type="button"
-                                    @click="open = false; openArchiveModal({
-                                        archiveUrl: '{{ route('admin.employees.destroy', $emp->id) }}',
-                                        full_name: {{ \Illuminate\Support\Js::from($emp->full_name) }},
-                                        position: {{ \Illuminate\Support\Js::from($emp->position) }},
-                                        qr_code: {{ \Illuminate\Support\Js::from($emp->qr_code) }}
-                                    })"
-                                    class="w-full px-4 py-2.5 text-sm font-semibold text-alertred hover:bg-alertred/10 flex items-center gap-2.5 cursor-pointer"
-                                >
-                                    <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
-                                        <path stroke-linecap="round" stroke-linejoin="round" d="M5 8h14M5 8a2 2 0 110-4h14a2 2 0 110 4M5 8v10a2 2 0 002 2h10a2 2 0 002-2V8m-9 4h4"/>
-                                    </svg>
-                                    <span>Archive Staff</span>
-                                </button>
-                            @else
-                                <form method="POST" action="{{ route('admin.archives.restore', $emp->id) }}">
-                                    @csrf
-                                    <button
-                                        type="submit"
-                                        class="w-full px-4 py-2.5 text-sm font-semibold text-forest hover:bg-softbg flex items-center gap-2.5 cursor-pointer"
-                                    >
-                                        <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
-                                            <path stroke-linecap="round" stroke-linejoin="round" d="M4 4v5h.582m15.356 2A8.001 8.001 0 004.582 9m0 0H9m11 11v-5h-.581m0 0a8.003 8.003 0 01-15.357-2m15.357 2H15"/>
-                                        </svg>
-                                        <span>Restore Staff</span>
-                                    </button>
-                                </form>
-                            @endif
+                        <div class="flex items-center justify-between gap-1.5 font-mono text-xs font-bold px-2.5 py-1.5 rounded-lg bg-success/10 border border-forest/15 text-forest min-w-0">
+                            <span class="truncate" x-text="showPin ? {{ \Illuminate\Support\Js::from($emp->pin_code) }} : 'PIN: ••••••'">PIN: ••••••</span>
+                            <button
+                                type="button"
+                                @click="showPin = !showPin"
+                                :aria-label="showPin ? 'Hide PIN' : 'Show PIN'"
+                                class="text-forest/70 hover:text-forest shrink-0 cursor-pointer"
+                            >
+                                <svg x-show="!showPin" class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+                                    <path stroke-linecap="round" stroke-linejoin="round" d="M15 12a3 3 0 11-6 0 3 3 0 016 0z"/>
+                                    <path stroke-linecap="round" stroke-linejoin="round" d="M2.458 12C3.732 7.943 7.523 5 12 5c4.478 0 8.268 2.943 9.542 7-1.274 4.057-5.064 7-9.542 7-4.477 0-8.268-2.943-9.542-7z"/>
+                                </svg>
+                                <svg x-show="showPin" x-cloak class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+                                    <path stroke-linecap="round" stroke-linejoin="round" d="M13.875 18.825A10.05 10.05 0 0112 19c-4.478 0-8.268-2.943-9.543-7a9.97 9.97 0 011.563-3.029m5.858.908a3 3 0 114.243 4.243M9.878 9.878l4.242 4.242M9.88 9.88l-3.29-3.29m7.532 7.532l3.29 3.29M3 3l3.59 3.59m0 0A9.953 9.953 0 0112 5c4.478 0 8.268 2.943 9.543 7a10.025 10.025 0 01-4.132 5.411m0 0L21 21"/>
+                                </svg>
+                            </button>
                         </div>
                     </div>
                 </div>
@@ -337,7 +373,10 @@
                 </thead>
                 <tbody class="divide-y divide-gray-100 text-sm text-charcoal">
                     @forelse($employees as $emp)
-                        @php [$photoUrl, $initials] = $resolveAvatar($emp); @endphp
+                        @php
+                            [$photoUrl, $initials] = $resolveAvatar($emp);
+                            $attendancesCount      = $emp->attendances_count ?? $emp->attendances()->count();
+                        @endphp
                         <tr x-data="{ showQr: false, showPin: false }" class="hover:bg-softbg/60 transition">
                             <!-- Employee Avatar, Name & Contact -->
                             <td class="px-3.5 xl:px-5 py-4">
@@ -448,7 +487,7 @@
                                         x-transition:leave="transition ease-in duration-75"
                                         x-transition:leave-start="transform opacity-100 scale-100"
                                         x-transition:leave-end="transform opacity-0 scale-95"
-                                        class="absolute right-0 z-40 w-48 rounded-xl bg-white shadow-lg border border-gray-200 py-1.5 text-left
+                                        class="absolute right-0 z-40 w-52 rounded-xl bg-white shadow-lg border border-gray-200 py-1.5 text-left
                                                {{ ($loop->remaining < 2 && $loop->count > 2) ? 'bottom-full mb-1.5 origin-bottom-right' : 'top-full mt-1.5 origin-top-right' }}"
                                     >
                                         @if($view === 'active')
@@ -466,7 +505,7 @@
                                                 })"
                                                 class="w-full px-4 py-2.5 text-sm font-semibold text-charcoal hover:bg-softbg flex items-center gap-2.5 cursor-pointer"
                                             >
-                                                <svg class="w-4 h-4 text-gray-500" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+                                                <svg class="w-4 h-4 text-gray-500 shrink-0" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
                                                     <path stroke-linecap="round" stroke-linejoin="round" d="M11 5H6a2 2 0 00-2 2v11a2 2 0 002 2h11a2 2 0 002-2v-5m-1.414-9.414a2 2 0 112.828 2.828L11.828 15H9v-2.828l8.586-8.586z"/>
                                                 </svg>
                                                 <span>Edit Details</span>
@@ -478,7 +517,7 @@
                                                 @click="open = false"
                                                 class="w-full px-4 py-2.5 text-sm font-semibold text-problue hover:bg-softbg flex items-center gap-2.5"
                                             >
-                                                <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+                                                <svg class="w-4 h-4 shrink-0" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
                                                     <path stroke-linecap="round" stroke-linejoin="round" d="M10 6H5a2 2 0 00-2 2v9a2 2 0 002 2h14a2 2 0 002-2V8a2 2 0 00-2-2h-5m-4 0V5a2 2 0 114 0v1m-4 0a2 2 0 104 0m-5 8a2 2 0 100-4 2 2 0 000 4zm0 0c1.306 0 2.417.835 2.83 2M9 14a3.001 3.001 0 00-2.83 2M15 11h3m-3 4h2"/>
                                                 </svg>
                                                 <span>QR ID Card</span>
@@ -496,7 +535,7 @@
                                                 })"
                                                 class="w-full px-4 py-2.5 text-sm font-semibold text-alertred hover:bg-alertred/10 flex items-center gap-2.5 cursor-pointer"
                                             >
-                                                <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+                                                <svg class="w-4 h-4 shrink-0" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
                                                     <path stroke-linecap="round" stroke-linejoin="round" d="M5 8h14M5 8a2 2 0 110-4h14a2 2 0 110 4M5 8v10a2 2 0 002 2h10a2 2 0 002-2V8m-9 4h4"/>
                                                 </svg>
                                                 <span>Archive Staff</span>
@@ -508,12 +547,42 @@
                                                     type="submit"
                                                     class="w-full px-4 py-2.5 text-sm font-semibold text-forest hover:bg-softbg flex items-center gap-2.5 cursor-pointer"
                                                 >
-                                                    <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+                                                    <svg class="w-4 h-4 shrink-0" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
                                                         <path stroke-linecap="round" stroke-linejoin="round" d="M4 4v5h.582m15.356 2A8.001 8.001 0 004.582 9m0 0H9m11 11v-5h-.581m0 0a8.003 8.003 0 01-15.357-2m15.357 2H15"/>
                                                     </svg>
                                                     <span>Restore Staff</span>
                                                 </button>
                                             </form>
+
+                                            <div class="my-1 border-t border-gray-100"></div>
+
+                                            @if($attendancesCount === 0)
+                                                <button
+                                                    type="button"
+                                                    @click="open = false; openForceDeleteModal({
+                                                        forceDeleteUrl: '{{ route('admin.archives.force-delete', $emp->id) }}',
+                                                        full_name: {{ \Illuminate\Support\Js::from($emp->full_name) }},
+                                                        position: {{ \Illuminate\Support\Js::from($emp->position) }},
+                                                        qr_code: {{ \Illuminate\Support\Js::from($emp->qr_code) }}
+                                                    })"
+                                                    class="w-full px-4 py-2.5 text-sm font-semibold text-alertred hover:bg-alertred/10 flex items-center gap-2.5 cursor-pointer"
+                                                >
+                                                    <svg class="w-4 h-4 shrink-0" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+                                                        <path stroke-linecap="round" stroke-linejoin="round" d="M19 7l-.867 12.142A2 2 0 0116.138 21H7.862a2 2 0 01-1.995-1.858L5 7m5 4v6m4-6v6m1-10V4a1 1 0 00-1-1h-4a1 1 0 00-1 1v3M4 7h16"/>
+                                                    </svg>
+                                                    <span>Delete Permanently</span>
+                                                </button>
+                                            @else
+                                                <div class="px-4 py-2 text-xs text-gray-400 flex items-start gap-2.5 select-none">
+                                                    <svg class="w-4 h-4 shrink-0 mt-0.5" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+                                                        <path stroke-linecap="round" stroke-linejoin="round" d="M12 15v2m-6 4h12a2 2 0 002-2v-6a2 2 0 00-2-2H6a2 2 0 00-2 2v6a2 2 0 002 2zm10-10V7a4 4 0 00-8 0v4h8z"/>
+                                                    </svg>
+                                                    <div>
+                                                        <span class="block font-semibold text-gray-500">Delete Locked</span>
+                                                        <span class="block text-[11px] leading-tight">Has {{ $attendancesCount }} DTR {{ \Illuminate\Support\Str::plural('log', $attendancesCount) }}</span>
+                                                    </div>
+                                                </div>
+                                            @endif
                                         @endif
                                     </div>
                                 </div>
@@ -710,6 +779,36 @@
         </div>
     </div>
 
+    <!-- =================================================================== -->
+    <!-- MODAL 4: PERMANENT DELETE CONFIRMATION (0 ATTENDANCE LOGS ONLY)     -->
+    <!-- =================================================================== -->
+    <div
+        x-show="forceDeleteModalOpen"
+        x-cloak
+        class="fixed inset-0 !mt-0 z-50 flex items-center justify-center bg-black/50 backdrop-blur-xs p-3 sm:p-4"
+        @keydown.escape.window="forceDeleteModalOpen = false"
+    >
+        <div @click.outside="forceDeleteModalOpen = false" class="bg-white rounded-2xl shadow-xl border border-gray-200 w-full max-w-sm p-5 sm:p-6 space-y-4">
+            <h3 class="text-lg font-bold text-alertred">Delete Employee Permanently?</h3>
+            <p class="text-sm text-gray-600 leading-relaxed">
+                This will permanently remove <strong class="text-charcoal" x-text="forceDeleteForm.full_name"></strong>
+                (<span class="font-mono text-xs" x-text="forceDeleteForm.qr_code"></span>), their portal login, and assigned schedules. This action cannot be undone.
+            </p>
+
+            <form method="POST" :action="forceDeleteForm.forceDeleteUrl" class="flex items-center justify-end gap-2.5 pt-2">
+                @csrf
+                @method('DELETE')
+
+                <button type="button" @click="forceDeleteModalOpen = false" class="px-4 py-2.5 rounded-xl bg-softbg hover:bg-gray-200 text-charcoal text-sm font-semibold cursor-pointer">
+                    Cancel
+                </button>
+                <button type="submit" class="px-4 py-2.5 rounded-xl bg-alertred hover:bg-red-700 text-white text-sm font-bold shadow-sm cursor-pointer">
+                    Delete Permanently
+                </button>
+            </form>
+        </div>
+    </div>
+
 </div>
 
 <style>
@@ -722,6 +821,7 @@ function employeeManager() {
         addModalOpen: false,
         editModalOpen: false,
         archiveModalOpen: false,
+        forceDeleteModalOpen: false,
 
         editForm: {
             updateUrl: '',
@@ -741,6 +841,13 @@ function employeeManager() {
             qr_code: '',
         },
 
+        forceDeleteForm: {
+            forceDeleteUrl: '',
+            full_name: '',
+            position: '',
+            qr_code: '',
+        },
+
         openAddModal() {
             this.addModalOpen = true;
         },
@@ -753,6 +860,11 @@ function employeeManager() {
         openArchiveModal(payload) {
             this.archiveForm = { ...payload };
             this.archiveModalOpen = true;
+        },
+
+        openForceDeleteModal(payload) {
+            this.forceDeleteForm = { ...payload };
+            this.forceDeleteModalOpen = true;
         },
     };
 }

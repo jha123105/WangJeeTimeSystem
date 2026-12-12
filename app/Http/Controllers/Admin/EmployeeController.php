@@ -30,7 +30,7 @@ class EmployeeController extends Controller
             if ($userHasSoftDeletes) {
                 $uq->withTrashed();
             }
-        }]);
+        }])->withCount('attendances');
 
         if ($search !== '') {
             $term = '%' . mb_strtolower($search) . '%';

@@ -225,7 +225,7 @@
             </div>
 
             <div class="text-xs sm:text-sm text-gray-500 font-medium shrink-0 whitespace-nowrap">
-                <span class="sm:hidden">{{ now()->format('D, M j, Y') }}</span>
+                <span class="sm:hidden">{{ now()->format('M j, Y') }}</span>
                 <span class="hidden sm:inline">{{ now()->format('l, F j, Y') }}</span>
             </div>
         </header>
