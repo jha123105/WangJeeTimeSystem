@@ -998,10 +998,15 @@
 
 <script>
 function dailyScheduleBoard(config) {
+    const defaultDays = config.daysOfWeek || ['Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday'];
+    const buildDefaultWeek = () => Object.fromEntries(
+        defaultDays.map((day) => [day, { active: false, start_time: '07:00', end_time: '16:30' }])
+    );
+
     return {
         allIds: config.allIds || [],
         searchableStaff: config.searchableStaff || [],
-        daysOfWeek: config.daysOfWeek || ['Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday'],
+        daysOfWeek: defaultDays,
         todayName: config.todayName || 'Monday',
         tomorrowName: config.tomorrowName || 'Tuesday',
         defaultDispatchDays: config.defaultDispatchDays || ['Monday'],
@@ -1024,7 +1029,7 @@ function dailyScheduleBoard(config) {
             employee_id: '',
             employee_name: '',
             grace_period_minutes: 15,
-            week: {},
+            week: buildDefaultWeek(),
         },
 
         dispatchModalOpen: false,
@@ -1086,11 +1091,19 @@ function dailyScheduleBoard(config) {
         },
 
         openEmployeeWeekModal(payload) {
+            const baseWeek = buildDefaultWeek();
+            const incoming = payload.week || {};
+            this.daysOfWeek.forEach((day) => {
+                if (incoming[day]) {
+                    baseWeek[day] = { ...baseWeek[day], ...incoming[day] };
+                }
+            });
+
             this.empWeekForm = {
                 employee_id: payload.employee_id,
                 employee_name: payload.employee_name,
                 grace_period_minutes: payload.grace_period_minutes ?? 15,
-                week: JSON.parse(JSON.stringify(payload.week || {})),
+                week: baseWeek,
             };
             this.empWeekModalOpen = true;
         },
