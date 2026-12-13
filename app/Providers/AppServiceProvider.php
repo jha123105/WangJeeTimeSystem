@@ -2,6 +2,8 @@
 
 namespace App\Providers;
 
+use Illuminate\Auth\Notifications\ResetPassword;
+use Illuminate\Notifications\Messages\MailMessage;
 use Illuminate\Support\Facades\File;
 use Illuminate\Support\Facades\Mail;
 use Illuminate\Support\Facades\URL;
@@ -25,6 +27,17 @@ class AppServiceProvider extends ServiceProvider
                     $config['key'] ?? config('services.brevo.key')
                 )
             );
+        });
+
+        ResetPassword::toMailUsing(function (object $notifiable, string $token) {
+            $url = url(route('password.reset', [
+                'token' => $token,
+                'email' => $notifiable->getEmailForPasswordReset(),
+            ], false));
+
+            return (new MailMessage)
+                ->subject('Reset Password Notification - WangjeeTime')
+                ->text('emails.reset-password-plain', ['url' => $url]);
         });
 
         if ($this->app->environment('production')) {
