@@ -375,14 +375,21 @@
 
         <!-- Desktop Table -->
         <div class="hidden md:block overflow-x-auto">
-            <table class="w-full text-left border-collapse">
+            <table class="w-full table-fixed text-left border-collapse">
+                <colgroup>
+                    <col class="w-[24%]">
+                    <col class="w-[19%]">
+                    <col class="w-[19%]">
+                    <col class="w-[20%]">
+                    <col class="w-[18%]">
+                </colgroup>
                 <thead>
                     <tr class="bg-gray-50 border-b border-gray-200 text-xs uppercase tracking-wider text-gray-500 font-bold">
                         <th class="px-5 sm:px-6 py-3.5 text-left">Date</th>
                         <th class="px-4 py-3.5 text-center">Time In</th>
                         <th class="px-4 py-3.5 text-center">Time Out</th>
                         <th class="px-4 py-3.5 text-center">Hours Worked</th>
-                        <th class="px-5 sm:px-6 py-3.5 text-right">Status</th>
+                        <th class="px-5 sm:px-6 py-3.5 text-center">Status</th>
                     </tr>
                 </thead>
                 <tbody class="divide-y divide-gray-100 text-sm text-charcoal">
@@ -398,10 +405,10 @@
                             <td class="px-5 sm:px-6 py-3.5 font-bold whitespace-nowrap">
                                 {{ $logDate ? \Carbon\Carbon::parse($logDate)->format('M d, Y (D)') : '—' }}
                             </td>
-                            <td class="px-4 py-3.5 font-mono text-sm text-center whitespace-nowrap">
+                            <td class="px-4 py-3.5 font-mono tabular-nums text-sm text-center whitespace-nowrap">
                                 {{ $log->time_in ? \Carbon\Carbon::parse($log->time_in)->format('h:i A') : '—' }}
                             </td>
-                            <td class="px-4 py-3.5 font-mono text-sm text-center whitespace-nowrap">
+                            <td class="px-4 py-3.5 font-mono tabular-nums text-sm text-center whitespace-nowrap">
                                 @if($log->time_out)
                                     {{ \Carbon\Carbon::parse($log->time_out)->format('h:i A') }}
                                 @elseif($log->time_in)
@@ -410,20 +417,20 @@
                                     <span class="text-gray-400">—</span>
                                 @endif
                             </td>
-                            <td class="px-4 py-3.5 font-mono text-sm font-semibold text-center whitespace-nowrap">
+                            <td class="px-4 py-3.5 font-mono tabular-nums text-sm font-semibold text-center whitespace-nowrap">
                                 {{ !is_null($hours) ? number_format((float) $hours, 2) . ' hrs' : '—' }}
                             </td>
-                            <td class="px-5 sm:px-6 py-3.5 text-right whitespace-nowrap">
+                            <td class="px-5 sm:px-6 py-3.5 text-center whitespace-nowrap">
                                 @if($status === 'late')
-                                    <span class="inline-block px-2.5 py-1 rounded-full bg-amber-500/15 text-amber-800 text-xs font-bold">Late</span>
+                                    <span class="inline-flex items-center justify-center min-w-[86px] px-2.5 py-1 rounded-full bg-amber-500/15 text-amber-800 text-xs font-bold">Late</span>
                                 @elseif($status === 'absent')
-                                    <span class="inline-block px-2.5 py-1 rounded-full bg-alertred/15 text-alertred text-xs font-bold">Absent</span>
+                                    <span class="inline-flex items-center justify-center min-w-[86px] px-2.5 py-1 rounded-full bg-alertred/15 text-alertred text-xs font-bold">Absent</span>
                                 @elseif($status === 'undertime')
-                                    <span class="inline-block px-2.5 py-1 rounded-full bg-problue/15 text-problue text-xs font-bold">Undertime</span>
+                                    <span class="inline-flex items-center justify-center min-w-[86px] px-2.5 py-1 rounded-full bg-problue/15 text-problue text-xs font-bold">Undertime</span>
                                 @elseif($status === 'unscheduled')
-                                    <span class="inline-block px-2.5 py-1 rounded-full bg-emerald-500/15 text-forest text-xs font-bold">Present</span>
+                                    <span class="inline-flex items-center justify-center min-w-[86px] px-2.5 py-1 rounded-full bg-emerald-500/15 text-forest text-xs font-bold">Present</span>
                                 @else
-                                    <span class="inline-block px-2.5 py-1 rounded-full bg-success/15 text-forest text-xs font-bold">On Time</span>
+                                    <span class="inline-flex items-center justify-center min-w-[86px] px-2.5 py-1 rounded-full bg-success/15 text-forest text-xs font-bold">On Time</span>
                                 @endif
                             </td>
                         </tr>
