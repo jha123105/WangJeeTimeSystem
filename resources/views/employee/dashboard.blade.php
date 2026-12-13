@@ -97,7 +97,7 @@
             <!-- Today's Shift & Today's Log -->
             <div class="grid grid-cols-1 sm:grid-cols-2 gap-2.5 sm:gap-3 pt-3 border-t border-gray-100">
                 <div class="bg-softbg border border-gray-200/90 rounded-xl px-3.5 py-2.5 min-w-0">
-                    <span class="block text-[10px] font-bold uppercase tracking-wider text-gray-400">
+                    <span class="block text-xs font-bold uppercase tracking-wider text-gray-400">
                         Today's Shift ({{ now()->format('D') }})
                     </span>
                     @if($todaySchedule)
@@ -110,7 +110,7 @@
                 </div>
 
                 <div class="bg-softbg border border-gray-200/90 rounded-xl px-3.5 py-2.5 min-w-0">
-                    <span class="block text-[10px] font-bold uppercase tracking-wider text-gray-400">
+                    <span class="block text-xs font-bold uppercase tracking-wider text-gray-400">
                         Today's Log
                     </span>
                     @if(!$todayAttendance || !$todayAttendance->time_in)
@@ -133,7 +133,7 @@
             <div class="absolute -right-10 -bottom-10 w-36 h-36 rounded-full bg-white/5 pointer-events-none"></div>
 
             <div class="min-w-0 flex-1 space-y-1.5 sm:space-y-2 relative z-10">
-                <span class="inline-block px-2.5 py-0.5 rounded-full bg-white/15 text-[10px] font-bold uppercase tracking-wider text-emerald-100">
+                <span class="inline-block px-2.5 py-0.5 rounded-full bg-white/15 text-xs font-bold uppercase tracking-wider text-emerald-100">
                     Digital ID Pass
                 </span>
                 <h3 class="text-base sm:text-lg font-extrabold leading-snug">
@@ -174,7 +174,7 @@
                             <span class="font-mono text-xs font-bold text-charcoal">{{ $employee->qr_code }}</span>
                         @endif
                     </div>
-                    <span class="block font-mono text-[10px] font-extrabold text-charcoal mt-1 tracking-tight">
+                    <span class="block font-mono text-xs font-extrabold text-charcoal mt-1 tracking-tight">
                         {{ $employee->qr_code }}
                     </span>
                 </button>
@@ -190,38 +190,38 @@
 
         <!-- Weekly Hours -->
         <div class="bg-white rounded-2xl shadow-sm border border-gray-200 p-4 sm:p-5">
-            <span class="text-[11px] font-bold uppercase tracking-wider text-gray-400">This Week</span>
+            <span class="text-xs font-bold uppercase tracking-wider text-gray-400">This Week</span>
             <p class="text-2xl sm:text-3xl font-extrabold text-forest mt-1">
                 {{ number_format((float) $weeklyHours, 1) }} <span class="text-xs font-bold text-gray-400">hrs</span>
             </p>
-            <p class="text-[11px] text-gray-500 mt-1">Logged hours</p>
+            <p class="text-xs text-gray-500 mt-1">Logged hours</p>
         </div>
 
         <!-- Monthly Hours -->
         <div class="bg-white rounded-2xl shadow-sm border border-gray-200 p-4 sm:p-5">
-            <span class="text-[11px] font-bold uppercase tracking-wider text-gray-400">This Month</span>
+            <span class="text-xs font-bold uppercase tracking-wider text-gray-400">This Month</span>
             <p class="text-2xl sm:text-3xl font-extrabold text-problue mt-1">
                 {{ number_format((float) $monthlyHours, 1) }} <span class="text-xs font-bold text-gray-400">hrs</span>
             </p>
-            <p class="text-[11px] text-gray-500 mt-1">{{ now()->format('F Y') }}</p>
+            <p class="text-xs text-gray-500 mt-1">{{ now()->format('F Y') }}</p>
         </div>
 
         <!-- Late Counter -->
         <div class="bg-white rounded-2xl shadow-sm border border-gray-200 p-4 sm:p-5">
-            <span class="text-[11px] font-bold uppercase tracking-wider text-gray-400">Late Arrivals</span>
+            <span class="text-xs font-bold uppercase tracking-wider text-gray-400">Late Arrivals</span>
             <p class="text-2xl sm:text-3xl font-extrabold {{ $lateCount > 0 ? 'text-amber-600' : 'text-charcoal' }} mt-1">
                 {{ $lateCount }}
             </p>
-            <p class="text-[11px] text-gray-500 mt-1">This month</p>
+            <p class="text-xs text-gray-500 mt-1">This month</p>
         </div>
 
         <!-- Absent Counter -->
         <div class="bg-white rounded-2xl shadow-sm border border-gray-200 p-4 sm:p-5">
-            <span class="text-[11px] font-bold uppercase tracking-wider text-gray-400">Absences</span>
+            <span class="text-xs font-bold uppercase tracking-wider text-gray-400">Absences</span>
             <p class="text-2xl sm:text-3xl font-extrabold {{ $absentCount > 0 ? 'text-alertred' : 'text-charcoal' }} mt-1">
                 {{ $absentCount }}
             </p>
-            <p class="text-[11px] text-gray-500 mt-1">This month</p>
+            <p class="text-xs text-gray-500 mt-1">This month</p>
         </div>
 
     </div>
@@ -231,7 +231,7 @@
     <!-- =================================================================== -->
     <div class="bg-white rounded-2xl shadow-sm border border-gray-200 p-4 sm:p-5 space-y-3.5">
         <div class="flex items-center justify-between gap-2">
-            <h3 class="text-sm sm:text-base font-bold text-charcoal">My Weekly Schedule</h3>
+            <h3 class="text-base sm:text-lg font-bold text-charcoal">My Weekly Schedule</h3>
             @if(Route::has('employee.schedule'))
                 <a href="{{ route('employee.schedule') }}" class="text-xs font-semibold text-problue hover:underline shrink-0">
                     Full Schedule &rarr;
@@ -247,11 +247,11 @@
                 @endphp
                 <div class="p-3 rounded-xl border {{ $isToday ? 'border-forest bg-forest/5 ring-1 ring-forest/20' : ($slot ? 'border-gray-200 bg-softbg' : 'border-gray-200/70 bg-gray-50/60') }}">
                     <div class="flex items-center justify-between gap-1">
-                        <span class="text-[11px] font-extrabold uppercase {{ $isToday ? 'text-forest' : 'text-gray-500' }}">
+                        <span class="text-xs font-extrabold uppercase {{ $isToday ? 'text-forest' : 'text-gray-500' }}">
                             {{ substr($day, 0, 3) }}
                         </span>
                         @if($isToday)
-                            <span class="px-1.5 py-0.5 rounded bg-forest text-white text-[9px] font-bold uppercase">Today</span>
+                            <span class="px-1.5 py-0.5 rounded bg-forest text-white text-xs font-bold uppercase">Today</span>
                         @endif
                     </div>
 
@@ -259,7 +259,7 @@
                         <p class="font-mono text-xs font-bold text-charcoal mt-1.5">
                             {{ \Carbon\Carbon::parse($slot->start_time)->format('g:i A') }}
                         </p>
-                        <p class="font-mono text-[11px] text-gray-500">
+                        <p class="font-mono text-xs text-gray-500">
                             {{ \Carbon\Carbon::parse($slot->end_time)->format('g:i A') }}
                         </p>
                     @else
@@ -275,7 +275,7 @@
     <!-- =================================================================== -->
     <div class="bg-white rounded-2xl shadow-sm border border-gray-200 overflow-hidden">
         <div class="p-4 sm:p-5 border-b border-gray-200 flex items-center justify-between gap-2">
-            <h3 class="text-sm sm:text-base font-bold text-charcoal">Recent Attendance Logs</h3>
+            <h3 class="text-base sm:text-lg font-bold text-charcoal">Recent Attendance Logs</h3>
             @if(Route::has('employee.attendance'))
                 <a href="{{ route('employee.attendance') }}" class="text-xs font-semibold text-problue hover:underline shrink-0">
                     View All &rarr;
@@ -307,18 +307,18 @@
 
                     <div class="text-right shrink-0 space-y-1">
                         @if($status === 'late')
-                            <span class="inline-block px-2.5 py-0.5 rounded-full bg-amber-500/15 text-amber-800 text-[11px] font-bold">Late</span>
+                            <span class="inline-block px-2.5 py-0.5 rounded-full bg-amber-500/15 text-amber-800 text-xs font-bold">Late</span>
                         @elseif($status === 'absent')
-                            <span class="inline-block px-2.5 py-0.5 rounded-full bg-alertred/15 text-alertred text-[11px] font-bold">Absent</span>
+                            <span class="inline-block px-2.5 py-0.5 rounded-full bg-alertred/15 text-alertred text-xs font-bold">Absent</span>
                         @elseif($status === 'undertime')
-                            <span class="inline-block px-2.5 py-0.5 rounded-full bg-problue/15 text-problue text-[11px] font-bold">Undertime</span>
+                            <span class="inline-block px-2.5 py-0.5 rounded-full bg-problue/15 text-problue text-xs font-bold">Undertime</span>
                         @elseif($status === 'unscheduled')
-                            <span class="inline-block px-2.5 py-0.5 rounded-full bg-emerald-500/15 text-forest text-[11px] font-bold">Present</span>
+                            <span class="inline-block px-2.5 py-0.5 rounded-full bg-emerald-500/15 text-forest text-xs font-bold">Present</span>
                         @else
-                            <span class="inline-block px-2.5 py-0.5 rounded-full bg-success/15 text-forest text-[11px] font-bold">On Time</span>
+                            <span class="inline-block px-2.5 py-0.5 rounded-full bg-success/15 text-forest text-xs font-bold">On Time</span>
                         @endif
 
-                        <p class="font-mono text-[11px] text-gray-500">
+                        <p class="font-mono text-xs text-gray-500">
                             {{ !is_null($hours) ? number_format((float) $hours, 2) . ' hrs' : '—' }}
                         </p>
                     </div>
@@ -355,13 +355,13 @@
                             <td class="px-5 py-3.5 font-bold whitespace-nowrap">
                                 {{ $logDate ? \Carbon\Carbon::parse($logDate)->format('M d, Y (D)') : '—' }}
                             </td>
-                            <td class="px-5 py-3.5 font-mono text-xs">
+                            <td class="px-5 py-3.5 font-mono text-sm">
                                 {{ $log->time_in ? \Carbon\Carbon::parse($log->time_in)->format('h:i A') : '—' }}
                             </td>
-                            <td class="px-5 py-3.5 font-mono text-xs">
+                            <td class="px-5 py-3.5 font-mono text-sm">
                                 {{ $log->time_out ? \Carbon\Carbon::parse($log->time_out)->format('h:i A') : 'Still Timed In' }}
                             </td>
-                            <td class="px-5 py-3.5 font-mono text-xs font-semibold">
+                            <td class="px-5 py-3.5 font-mono text-sm font-semibold">
                                 {{ !is_null($hours) ? number_format((float) $hours, 2) . ' hrs' : '—' }}
                             </td>
                             <td class="px-5 py-3.5 text-right whitespace-nowrap">
@@ -407,7 +407,7 @@
                 <div class="bg-forest text-white px-5 py-4 flex items-center justify-between">
                     <div class="text-left">
                         <p class="font-extrabold text-sm leading-none">WangjeeTime Digital Pass</p>
-                        <p class="text-[10px] text-emerald-100 uppercase tracking-wider mt-1">Wangjee Agribiotech</p>
+                        <p class="text-xs text-emerald-100 uppercase tracking-wider mt-1">Wangjee Agribiotech</p>
                     </div>
                     <button
                         type="button"
@@ -434,7 +434,7 @@
                         <span class="inline-block font-mono text-sm font-extrabold px-3.5 py-1 rounded-lg bg-softbg border border-gray-200 text-charcoal">
                             {{ $employee->qr_code }}
                         </span>
-                        <p class="text-[11px] text-gray-500 mt-2">
+                        <p class="text-xs text-gray-500 mt-2">
                             Hold your phone steady in front of the attendance camera.
                         </p>
                     </div>

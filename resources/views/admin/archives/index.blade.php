@@ -82,7 +82,7 @@
                         <p class="font-bold text-sm text-charcoal truncate">{{ $emp->full_name }}</p>
                         <p class="text-xs text-gray-500 truncate">{{ $emp->position }}</p>
                         <p class="text-xs text-gray-600 truncate">{{ $emp->user?->email ?? '—' }}</p>
-                        <p class="text-[11px] text-gray-400 pt-1">
+                        <p class="text-xs text-gray-400 pt-1">
                             Archived {{ $emp->deleted_at ? $emp->deleted_at->format('M d, Y h:i A') : '—' }}
                         </p>
                     </div>

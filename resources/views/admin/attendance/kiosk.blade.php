@@ -69,12 +69,12 @@
             <div class="min-w-0">
                 <div class="flex items-center gap-2">
                     <h1 class="text-base sm:text-xl font-extrabold tracking-tight truncate">WangjeeTime Kiosk</h1>
-                    <span class="hidden sm:inline-flex items-center gap-1.5 px-2 py-0.5 rounded-full bg-white/15 text-[11px] font-bold uppercase tracking-wider shrink-0">
+                    <span class="hidden sm:inline-flex items-center gap-1.5 px-2 py-0.5 rounded-full bg-white/15 text-xs font-bold uppercase tracking-wider shrink-0">
                         <span class="w-1.5 h-1.5 rounded-full bg-emerald-300 animate-pulse"></span>
                         Live Terminal
                     </span>
                 </div>
-                <p class="text-[11px] sm:text-xs text-emerald-100 truncate">{{ $companyName }} &bull; QR Badge or 6-Digit PIN</p>
+                <p class="text-xs text-emerald-100 truncate">{{ $companyName }} &bull; QR Badge or 6-Digit PIN</p>
             </div>
         </div>
 
@@ -83,7 +83,7 @@
                 <div id="kiosk-clock" class="font-mono text-base sm:text-2xl font-extrabold tracking-tight leading-none">
                     --:--:--
                 </div>
-                <div class="text-[10px] sm:text-xs text-emerald-100 mt-0.5">
+                <div class="text-xs text-emerald-100 mt-0.5">
                     <span class="sm:hidden">{{ now()->format('D, M j') }}</span>
                     <span class="hidden sm:inline">{{ now()->format('l, F j, Y') }}</span>
                 </div>
@@ -108,7 +108,7 @@
         <div class="flex items-center gap-3 min-w-0">
             <div id="kiosk-banner-icon" class="w-10 h-10 rounded-xl bg-white/20 flex items-center justify-center shrink-0"></div>
             <div class="min-w-0">
-                <p id="kiosk-banner-title" class="text-[11px] font-extrabold uppercase tracking-wider opacity-90"></p>
+                <p id="kiosk-banner-title" class="text-xs font-extrabold uppercase tracking-wider opacity-90"></p>
                 <p id="kiosk-banner-message" class="text-sm sm:text-base font-bold leading-snug"></p>
             </div>
         </div>
@@ -139,7 +139,7 @@
                 class="py-2 px-3 rounded-lg text-xs sm:text-sm font-bold text-gray-600 hover:text-charcoal transition cursor-pointer flex items-center justify-center gap-1.5"
             >
                 <span>Recent Scans</span>
-                <span id="kiosk-mobile-logs-count" class="px-1.5 py-0.5 rounded-full bg-gray-100 text-gray-700 text-[11px] font-extrabold">
+                <span id="kiosk-mobile-logs-count" class="px-1.5 py-0.5 rounded-full bg-gray-100 text-gray-700 text-xs font-extrabold">
                     {{ $recentLogs->count() }}
                 </span>
             </button>
@@ -159,7 +159,7 @@
                     <div class="flex items-center justify-between gap-2 shrink-0">
                         <div class="min-w-0">
                             <h2 class="text-sm sm:text-base font-bold text-charcoal leading-tight">1. QR Code Camera</h2>
-                            <p class="text-[11px] sm:text-xs text-gray-500 truncate">Align your QR badge inside the square reticle.</p>
+                            <p class="text-xs text-gray-500 truncate">Align your QR badge inside the square reticle.</p>
                         </div>
                         <button
                             type="button"
@@ -177,7 +177,7 @@
 
                     <div class="flex items-center justify-between text-xs bg-softbg rounded-lg px-3 py-1.5 border border-gray-200 shrink-0">
                         <span id="kiosk-camera-status" class="font-medium text-gray-600 truncate">Initializing camera...</span>
-                        <span class="text-[10px] font-bold text-forest uppercase tracking-wider shrink-0 ml-2">Auto In / Out</span>
+                        <span class="text-xs font-bold text-forest uppercase tracking-wider shrink-0 ml-2">Auto In / Out</span>
                     </div>
                 </section>
 
@@ -185,7 +185,7 @@
                 <section class="bg-white rounded-2xl shadow-sm border border-gray-200 p-3.5 shrink-0 flex flex-col gap-2">
                     <div>
                         <h2 class="text-sm sm:text-base font-bold text-charcoal leading-tight">2. Backup 6-Digit PIN</h2>
-                        <p class="text-[11px] sm:text-xs text-gray-500">Enter your 6-digit PIN if QR badge is unavailable.</p>
+                        <p class="text-xs text-gray-500">Enter your 6-digit PIN if QR badge is unavailable.</p>
                     </div>
 
                     <form id="kiosk-pin-form" onsubmit="handlePinSubmit(event)" class="flex flex-col gap-2">
@@ -219,7 +219,7 @@
                             <button
                                 type="button"
                                 onclick="clearPinDigits()"
-                                class="py-2 rounded-xl bg-red-50 hover:bg-red-100 active:scale-95 border border-red-200 text-[11px] font-bold uppercase tracking-wider text-alertred transition cursor-pointer flex items-center justify-center"
+                                class="py-2 rounded-xl bg-red-50 hover:bg-red-100 active:scale-95 border border-red-200 text-xs font-bold uppercase tracking-wider text-alertred transition cursor-pointer flex items-center justify-center"
                             >
                                 Clear
                             </button>
@@ -261,10 +261,10 @@
                                 {{ $recentLogs->count() }}
                             </span>
                         </div>
-                        <p class="text-[11px] sm:text-xs text-gray-500 mt-0.5 truncate">Live confirmation log &bull; 1st scan records Time In, 2nd scan records Time Out.</p>
+                        <p class="text-xs text-gray-500 mt-0.5 truncate">Live confirmation log &bull; 1st scan records Time In, 2nd scan records Time Out.</p>
                     </div>
 
-                    <span class="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full bg-softbg border border-gray-200 text-[11px] font-semibold text-gray-600 shrink-0">
+                    <span class="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full bg-softbg border border-gray-200 text-xs font-semibold text-gray-600 shrink-0">
                         <span class="w-2 h-2 rounded-full bg-success"></span>
                         Auto-Updating
                     </span>
@@ -273,7 +273,7 @@
                 <!-- Internally Scrollable Recent Scans Table -->
                 <div class="flex-1 min-h-0 overflow-y-auto overflow-x-auto flex flex-col">
                     <table class="w-full text-left border-collapse">
-                        <thead class="sticky top-0 z-10 bg-gray-50 border-b border-gray-200 text-[11px] sm:text-xs uppercase tracking-wider text-gray-500 font-bold">
+                        <thead class="sticky top-0 z-10 bg-gray-50 border-b border-gray-200 text-xs uppercase tracking-wider text-gray-500 font-bold">
                             <tr>
                                 <th class="px-4 sm:px-5 py-3">Employee</th>
                                 <th class="px-4 sm:px-5 py-3">Time In</th>
@@ -301,12 +301,12 @@
                                     <td class="px-4 sm:px-5 py-3">
                                         <div class="flex items-center gap-2">
                                             <p class="font-bold text-xs sm:text-sm text-charcoal">{{ $log->employee?->full_name ?? 'Employee' }}</p>
-                                            <span class="px-1.5 py-0.5 rounded bg-gray-100 text-[10px] font-bold uppercase text-gray-500">
+                                            <span class="px-1.5 py-0.5 rounded bg-gray-100 text-xs font-bold uppercase text-gray-500">
                                                 {{ $log->method ?? 'qr' }}
                                             </span>
                                         </div>
                                         @if($log->employee?->position)
-                                            <p class="text-[11px] text-gray-500">{{ $log->employee->position }}</p>
+                                            <p class="text-xs text-gray-500">{{ $log->employee->position }}</p>
                                         @endif
                                     </td>
                                     <td class="px-4 sm:px-5 py-3 font-mono text-xs sm:text-sm font-semibold whitespace-nowrap">
@@ -325,7 +325,7 @@
                                         @endif
                                     </td>
                                     <td class="px-4 sm:px-5 py-3 whitespace-nowrap text-right">
-                                        <span class="px-2.5 py-1 rounded-full text-[11px] font-bold uppercase {{ $badgeClass }}">
+                                        <span class="px-2.5 py-1 rounded-full text-xs font-bold uppercase {{ $badgeClass }}">
                                             {{ $badgeLabel }}
                                         </span>
                                     </td>
@@ -513,7 +513,7 @@
                 : (st === 'unscheduled' ? 'Unscheduled' : st.charAt(0).toUpperCase() + st.slice(1));
 
             const empName  = escapeHtml(att.employee?.full_name || 'Employee');
-            const empPos   = att.employee?.position ? `<p class="text-[11px] text-gray-500">${escapeHtml(att.employee.position)}</p>` : '';
+            const empPos   = att.employee?.position ? `<p class="text-xs text-gray-500">${escapeHtml(att.employee.position)}</p>` : '';
             const method   = escapeHtml(att.method || 'qr');
             const timeIn   = formatTime12(att.time_in);
             const timeOutHtml = att.time_out
@@ -524,14 +524,14 @@
                 <td class="px-4 sm:px-5 py-3">
                     <div class="flex items-center gap-2">
                         <p class="font-bold text-xs sm:text-sm text-charcoal">${empName}</p>
-                        <span class="px-1.5 py-0.5 rounded bg-gray-100 text-[10px] font-bold uppercase text-gray-500">${method}</span>
+                        <span class="px-1.5 py-0.5 rounded bg-gray-100 text-xs font-bold uppercase text-gray-500">${method}</span>
                     </div>
                     ${empPos}
                 </td>
                 <td class="px-4 sm:px-5 py-3 font-mono text-xs sm:text-sm font-semibold whitespace-nowrap">${timeIn}</td>
                 <td class="px-4 sm:px-5 py-3 text-xs sm:text-sm whitespace-nowrap">${timeOutHtml}</td>
                 <td class="px-4 sm:px-5 py-3 whitespace-nowrap text-right">
-                    <span class="px-2.5 py-1 rounded-full text-[11px] font-bold uppercase ${badgeClass}">${badgeLabel}</span>
+                    <span class="px-2.5 py-1 rounded-full text-xs font-bold uppercase ${badgeClass}">${badgeLabel}</span>
                 </td>
             `;
 

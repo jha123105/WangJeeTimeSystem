@@ -329,17 +329,17 @@
                                 {{ $slot ? 'bg-forest/5 border-forest/25 active:bg-forest/15' : 'bg-softbg/70 border-gray-200 active:bg-gray-200' }}"
                             >
                                 <div class="flex items-center justify-between gap-1">
-                                    <span class="text-[11px] font-extrabold uppercase whitespace-nowrap {{ $meta['is_today'] ? 'text-forest' : 'text-gray-600' }}">
+                                    <span class="text-xs font-extrabold uppercase whitespace-nowrap {{ $meta['is_today'] ? 'text-forest' : 'text-gray-600' }}">
                                         {{ $meta['short'] }}
                                     </span>
-                                    <span class="text-[11px] text-gray-400 font-mono whitespace-nowrap">{{ $meta['date_label'] }}</span>
+                                    <span class="text-xs text-gray-400 font-mono whitespace-nowrap">{{ $meta['date_label'] }}</span>
                                 </div>
 
                                 @if($slot)
                                     <p class="font-mono text-xs sm:text-sm font-extrabold text-charcoal mt-1.5 leading-tight whitespace-nowrap">
                                         {{ \Carbon\Carbon::parse($slot->start_time)->format('g:i A') }}
                                     </p>
-                                    <p class="font-mono text-[11px] sm:text-xs text-gray-600 leading-tight mt-0.5 whitespace-nowrap">
+                                    <p class="font-mono text-xs text-gray-600 leading-tight mt-0.5 whitespace-nowrap">
                                         {{ \Carbon\Carbon::parse($slot->end_time)->format('g:i A') }}
                                     </p>
                                 @else

@@ -141,7 +141,7 @@
     <!-- =================================================================== -->
     <div class="bg-white rounded-2xl shadow-sm border border-gray-200 p-4 sm:p-5 flex flex-col lg:flex-row lg:items-center lg:justify-between gap-3.5">
         <div class="min-w-0">
-            <h2 class="text-base font-bold text-charcoal">Weekly Work Roster</h2>
+            <h2 class="text-base sm:text-lg font-bold text-charcoal">Weekly Work Roster</h2>
             <p class="text-xs text-gray-500 mt-0.5">
                 {{ $weekStart->format('M d') }} – {{ $weekEnd->format('M d, Y') }} (Mon–Sat)
             </p>
@@ -150,7 +150,7 @@
         <div class="grid grid-cols-1 sm:flex sm:flex-wrap items-stretch sm:items-center gap-2 min-w-0">
             <!-- Assigned Days Pill -->
             <div class="min-w-0 px-3.5 py-2 rounded-xl bg-softbg border border-gray-200/90 flex flex-col sm:flex-row sm:items-center justify-center sm:justify-start gap-0.5 sm:gap-2">
-                <span class="text-[10px] sm:text-[11px] font-bold uppercase tracking-wider text-gray-400">
+                <span class="text-xs font-bold uppercase tracking-wider text-gray-400">
                     Assigned
                 </span>
                 <span class="text-xs sm:text-sm font-extrabold text-charcoal leading-tight">
@@ -165,7 +165,7 @@
                     $nextBadge   = (string) ($getField($activeNextShift, ['badge']) ?? 'Upcoming');
                 @endphp
                 <div class="min-w-0 px-3.5 py-2 rounded-xl bg-forest/10 border border-forest/20 flex flex-col sm:flex-row sm:items-center justify-center sm:justify-start gap-0.5 sm:gap-2">
-                    <span class="text-[10px] sm:text-[11px] font-bold uppercase tracking-wider text-forest">
+                    <span class="text-xs font-bold uppercase tracking-wider text-forest">
                         Next &bull; {{ $nextBadge }}
                     </span>
                     <span class="font-mono text-xs font-extrabold text-charcoal leading-tight truncate">
@@ -213,7 +213,7 @@
                                     {{ $dayName }}
                                 </p>
                                 @if($isToday)
-                                    <span class="px-2 py-0.5 rounded-full bg-forest text-white text-[10px] font-bold uppercase shrink-0">
+                                    <span class="px-2 py-0.5 rounded-full bg-forest text-white text-xs font-bold uppercase shrink-0">
                                         Today
                                     </span>
                                 @endif
@@ -226,19 +226,19 @@
                         @if($hasShift)
                             @if($startStr && $endStr)
                                 <p class="font-mono text-xs font-extrabold text-charcoal">
-                                    <span class="text-[10px] font-sans font-bold uppercase text-forest mr-1">In</span>{{ $startStr }}
+                                    <span class="text-xs font-sans font-bold uppercase text-forest mr-1">In</span>{{ $startStr }}
                                 </p>
                                 <p class="font-mono text-xs font-extrabold text-charcoal mt-0.5">
-                                    <span class="text-[10px] font-sans font-bold uppercase text-problue mr-1">Out</span>{{ $endStr }}
+                                    <span class="text-xs font-sans font-bold uppercase text-problue mr-1">Out</span>{{ $endStr }}
                                 </p>
                             @else
                                 <p class="text-xs font-extrabold text-forest">Scheduled</p>
                             @endif
-                            <p class="text-[10px] text-gray-400 mt-0.5">
+                            <p class="text-xs text-gray-400 mt-0.5">
                                 Grace: {{ $graceMins }} mins
                             </p>
                         @else
-                            <span class="inline-block px-2.5 py-1 rounded-full bg-gray-100 text-gray-400 text-[11px] font-semibold">
+                            <span class="inline-block px-2.5 py-1 rounded-full bg-gray-100 text-gray-400 text-xs font-semibold">
                                 Rest Day
                             </span>
                         @endif
@@ -277,30 +277,30 @@
                                         {{ $dayName }}
                                     </span>
                                     @if($isToday)
-                                        <span class="px-2 py-0.5 rounded-full bg-forest text-white text-[10px] font-bold uppercase">
+                                        <span class="px-2 py-0.5 rounded-full bg-forest text-white text-xs font-bold uppercase">
                                             Today
                                         </span>
                                     @endif
                                 </div>
                             </td>
-                            <td class="px-4 py-3.5 text-center text-xs text-gray-500 whitespace-nowrap">
+                            <td class="px-4 py-3.5 text-center text-sm text-gray-500 whitespace-nowrap">
                                 {{ $dateLabel }}
                             </td>
-                            <td class="px-4 py-3.5 text-center font-mono text-xs whitespace-nowrap">
+                            <td class="px-4 py-3.5 text-center font-mono text-sm whitespace-nowrap">
                                 @if($hasShift && $startStr)
                                     <span class="font-bold text-charcoal">{{ $startStr }}</span>
                                 @else
                                     <span class="text-gray-300 font-sans font-normal">&mdash;</span>
                                 @endif
                             </td>
-                            <td class="px-4 py-3.5 text-center font-mono text-xs whitespace-nowrap">
+                            <td class="px-4 py-3.5 text-center font-mono text-sm whitespace-nowrap">
                                 @if($hasShift && $endStr)
                                     <span class="font-bold text-charcoal">{{ $endStr }}</span>
                                 @else
                                     <span class="text-gray-300 font-sans font-normal">&mdash;</span>
                                 @endif
                             </td>
-                            <td class="px-4 py-3.5 text-center text-xs text-gray-500 whitespace-nowrap">
+                            <td class="px-4 py-3.5 text-center text-sm text-gray-500 whitespace-nowrap">
                                 {{ $hasShift ? $graceMins . ' mins' : '—' }}
                             </td>
                             <td class="px-6 py-3.5 text-center whitespace-nowrap">

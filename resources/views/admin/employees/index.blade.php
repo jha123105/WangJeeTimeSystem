@@ -291,7 +291,7 @@
                                             </svg>
                                             <div>
                                                 <span class="block font-semibold text-gray-500">Delete Locked</span>
-                                                <span class="block text-[11px] leading-tight">Has {{ $attendancesCount }} DTR {{ \Illuminate\Support\Str::plural('log', $attendancesCount) }}</span>
+                                                <span class="block text-xs leading-tight">Has {{ $attendancesCount }} DTR {{ \Illuminate\Support\Str::plural('log', $attendancesCount) }}</span>
                                             </div>
                                         </div>
                                     @endif
@@ -579,7 +579,7 @@
                                                     </svg>
                                                     <div>
                                                         <span class="block font-semibold text-gray-500">Delete Locked</span>
-                                                        <span class="block text-[11px] leading-tight">Has {{ $attendancesCount }} DTR {{ \Illuminate\Support\Str::plural('log', $attendancesCount) }}</span>
+                                                        <span class="block text-xs leading-tight">Has {{ $attendancesCount }} DTR {{ \Illuminate\Support\Str::plural('log', $attendancesCount) }}</span>
                                                     </div>
                                                 </div>
                                             @endif

@@ -80,35 +80,35 @@
     <!-- =================================================================== -->
     <div class="grid grid-cols-2 lg:grid-cols-4 gap-3 sm:gap-4">
         <div class="bg-white rounded-2xl shadow-sm border border-gray-200 p-4 sm:p-5">
-            <span class="text-[11px] font-bold uppercase tracking-wider text-gray-400">Days Logged</span>
+            <span class="text-xs font-bold uppercase tracking-wider text-gray-400">Days Logged</span>
             <p class="text-2xl sm:text-3xl font-extrabold text-charcoal mt-1">
                 {{ (int) $summary['total_days'] }}
             </p>
-            <p class="text-[11px] text-gray-500 mt-1">Recorded shifts</p>
+            <p class="text-xs text-gray-500 mt-1">Recorded shifts</p>
         </div>
 
         <div class="bg-white rounded-2xl shadow-sm border border-gray-200 p-4 sm:p-5">
-            <span class="text-[11px] font-bold uppercase tracking-wider text-gray-400">On Time</span>
+            <span class="text-xs font-bold uppercase tracking-wider text-gray-400">On Time</span>
             <p class="text-2xl sm:text-3xl font-extrabold text-forest mt-1">
                 {{ (int) $summary['on_time'] }}
             </p>
-            <p class="text-[11px] text-gray-500 mt-1">Punctual arrivals</p>
+            <p class="text-xs text-gray-500 mt-1">Punctual arrivals</p>
         </div>
 
         <div class="bg-white rounded-2xl shadow-sm border border-gray-200 p-4 sm:p-5">
-            <span class="text-[11px] font-bold uppercase tracking-wider text-gray-400">Late Arrivals</span>
+            <span class="text-xs font-bold uppercase tracking-wider text-gray-400">Late Arrivals</span>
             <p class="text-2xl sm:text-3xl font-extrabold {{ (int) $summary['late'] > 0 ? 'text-amber-600' : 'text-charcoal' }} mt-1">
                 {{ (int) $summary['late'] }}
             </p>
-            <p class="text-[11px] text-gray-500 mt-1">Late check-ins</p>
+            <p class="text-xs text-gray-500 mt-1">Late check-ins</p>
         </div>
 
         <div class="bg-white rounded-2xl shadow-sm border border-gray-200 p-4 sm:p-5">
-            <span class="text-[11px] font-bold uppercase tracking-wider text-gray-400">Total Hours</span>
+            <span class="text-xs font-bold uppercase tracking-wider text-gray-400">Total Hours</span>
             <p class="text-2xl sm:text-3xl font-extrabold text-problue mt-1">
                 {{ number_format((float) $summary['total_hours'], 2) }} <span class="text-xs font-bold text-gray-400">hrs</span>
             </p>
-            <p class="text-[11px] text-gray-500 mt-1">Logged duration</p>
+            <p class="text-xs text-gray-500 mt-1">Logged duration</p>
         </div>
     </div>
 
@@ -141,17 +141,17 @@
                             <p class="font-bold text-sm text-charcoal truncate">
                                 {{ $dateObj ? $dateObj->format('D, M d, Y') : '—' }}
                             </p>
-                            <p class="text-[11px] text-gray-400 font-semibold mt-0.5">
+                            <p class="text-xs text-gray-400 font-semibold mt-0.5">
                                 Verified via <span class="uppercase text-gray-500">{{ $log->method ?? 'Terminal' }}</span>
                             </p>
                         </div>
 
                         <div class="flex flex-col items-end gap-1 shrink-0">
-                            <span class="px-2.5 py-0.5 rounded-full text-[11px] font-bold {{ $badgeClass }}">
+                            <span class="px-2.5 py-0.5 rounded-full text-xs font-bold {{ $badgeClass }}">
                                 {{ $statusLabel }}
                             </span>
                             @if(($log->undertime_minutes ?? 0) > 0 && $st !== 'undertime')
-                                <span class="px-2 py-0.5 rounded-full text-[10px] font-semibold bg-amber-500/15 text-amber-800">
+                                <span class="px-2 py-0.5 rounded-full text-xs font-semibold bg-amber-500/15 text-amber-800">
                                     -{{ $log->undertime_minutes }}m UT
                                 </span>
                             @endif
@@ -160,19 +160,19 @@
 
                     <div class="grid grid-cols-3 gap-2 pt-2 border-t border-gray-100 text-center">
                         <div class="bg-softbg border border-gray-200/70 rounded-xl py-1.5 px-1.5">
-                            <span class="block text-[10px] uppercase tracking-wider text-gray-400 font-bold">Time In</span>
+                            <span class="block text-xs uppercase tracking-wider text-gray-400 font-bold">Time In</span>
                             <span class="block font-mono text-xs font-bold text-charcoal mt-0.5">
                                 {{ $timeInObj ? $timeInObj->format('h:i A') : '—' }}
                             </span>
                         </div>
                         <div class="bg-softbg border border-gray-200/70 rounded-xl py-1.5 px-1.5">
-                            <span class="block text-[10px] uppercase tracking-wider text-gray-400 font-bold">Time Out</span>
+                            <span class="block text-xs uppercase tracking-wider text-gray-400 font-bold">Time Out</span>
                             <span class="block font-mono text-xs font-bold {{ !$timeOutObj && $timeInObj ? 'text-forest' : 'text-charcoal' }} mt-0.5">
                                 {{ $timeOutObj ? $timeOutObj->format('h:i A') : ($timeInObj ? 'Active' : '—') }}
                             </span>
                         </div>
                         <div class="bg-softbg border border-gray-200/70 rounded-xl py-1.5 px-1.5">
-                            <span class="block text-[10px] uppercase tracking-wider text-gray-400 font-bold">Hours</span>
+                            <span class="block text-xs uppercase tracking-wider text-gray-400 font-bold">Hours</span>
                             <span class="block font-mono text-xs font-bold text-problue mt-0.5">
                                 {{ $hoursVal > 0 ? number_format($hoursVal, 2) . 'h' : '—' }}
                             </span>
@@ -220,10 +220,10 @@
                             <td class="px-5 py-3.5 font-bold whitespace-nowrap">
                                 {{ $dateObj ? $dateObj->format('D, M d, Y') : '—' }}
                             </td>
-                            <td class="px-5 py-3.5 font-mono text-xs whitespace-nowrap">
+                            <td class="px-5 py-3.5 font-mono text-sm whitespace-nowrap">
                                 {{ $timeInObj ? $timeInObj->format('h:i A') : '—' }}
                             </td>
-                            <td class="px-5 py-3.5 font-mono text-xs whitespace-nowrap">
+                            <td class="px-5 py-3.5 font-mono text-sm whitespace-nowrap">
                                 @if($timeOutObj)
                                     {{ $timeOutObj->format('h:i A') }}
                                 @elseif($timeInObj)
@@ -232,11 +232,11 @@
                                     <span class="text-gray-300 font-sans">&mdash;</span>
                                 @endif
                             </td>
-                            <td class="px-5 py-3.5 font-mono text-xs font-bold text-problue whitespace-nowrap">
+                            <td class="px-5 py-3.5 font-mono text-sm font-bold text-problue whitespace-nowrap">
                                 {{ $hoursVal > 0 ? number_format($hoursVal, 2) . ' hrs' : '—' }}
                             </td>
                             <td class="px-5 py-3.5 text-center whitespace-nowrap">
-                                <span class="inline-block px-2 py-0.5 rounded-md bg-softbg border border-gray-200 font-mono text-[11px] font-bold uppercase text-gray-600">
+                                <span class="inline-block px-2 py-0.5 rounded-md bg-softbg border border-gray-200 font-mono text-xs font-bold uppercase text-gray-600">
                                     {{ $log->method ?? '—' }}
                                 </span>
                             </td>
@@ -246,7 +246,7 @@
                                         {{ $statusLabel }}
                                     </span>
                                     @if(($log->undertime_minutes ?? 0) > 0 && $st !== 'undertime')
-                                        <span class="inline-block px-2 py-0.5 rounded-full text-[11px] font-semibold bg-amber-500/15 text-amber-800">
+                                        <span class="inline-block px-2 py-0.5 rounded-full text-xs font-semibold bg-amber-500/15 text-amber-800">
                                             -{{ $log->undertime_minutes }}m UT
                                         </span>
                                     @endif

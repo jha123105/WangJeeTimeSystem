@@ -28,31 +28,31 @@
     }
 @endphp
 
-<div x-data="employeeSettings({{ \Illuminate\Support\Js::from($photoUrl) }})" class="w-full max-w-4xl mx-auto space-y-5">
+<div x-data="employeeSettings({{ \Illuminate\Support\Js::from($photoUrl) }})" class="w-full space-y-5">
 
     <!-- Flash Banners -->
     @if(session('success'))
-        <div class="p-3.5 sm:p-4 rounded-2xl bg-success text-white shadow-sm flex items-center gap-3">
+        <div class="p-4 rounded-2xl bg-success text-white shadow-sm flex items-center gap-3">
             <svg class="w-5 h-5 shrink-0" fill="none" stroke="currentColor" stroke-width="2.5" viewBox="0 0 24 24">
                 <path stroke-linecap="round" stroke-linejoin="round" d="M5 13l4 4L19 7"/>
             </svg>
-            <span class="font-semibold text-xs sm:text-sm">{{ session('success') }}</span>
+            <span class="font-semibold text-sm">{{ session('success') }}</span>
         </div>
     @endif
 
     @if(session('error'))
-        <div class="p-3.5 sm:p-4 rounded-2xl bg-alertred text-white shadow-sm flex items-center gap-3">
+        <div class="p-4 rounded-2xl bg-alertred text-white shadow-sm flex items-center gap-3">
             <svg class="w-5 h-5 shrink-0" fill="none" stroke="currentColor" stroke-width="2.5" viewBox="0 0 24 24">
                 <path stroke-linecap="round" stroke-linejoin="round" d="M12 9v2m0 4h.01M10.29 3.86l-7.4 12.82A2 2 0 004.62 19.5h14.76a2 2 0 001.73-2.82l-7.4-12.82a2 2 0 00-3.42 0z"/>
             </svg>
-            <span class="font-semibold text-xs sm:text-sm">{{ session('error') }}</span>
+            <span class="font-semibold text-sm">{{ session('error') }}</span>
         </div>
     @endif
 
     @if($errors->any())
-        <div class="p-3.5 sm:p-4 rounded-2xl bg-alertred text-white shadow-sm space-y-1">
+        <div class="p-4 rounded-2xl bg-alertred text-white shadow-sm space-y-1">
             <p class="font-bold text-xs uppercase tracking-wider opacity-90">Please fix the following:</p>
-            <ul class="list-disc list-inside text-xs sm:text-sm space-y-0.5">
+            <ul class="list-disc list-inside text-sm space-y-0.5">
                 @foreach($errors->all() as $error)
                     <li>{{ $error }}</li>
                 @endforeach
@@ -68,7 +68,7 @@
         <div class="lg:col-span-5 bg-white rounded-2xl shadow-sm border border-gray-200 flex flex-col justify-between overflow-hidden">
             <div class="p-5 sm:p-6 space-y-5">
                 <!-- Interactive Avatar & Identity Header -->
-                <div class="sm:min-h-[64px] flex items-center gap-4 pb-5 border-b border-gray-100">
+                <div class="sm:min-h-[68px] flex items-center gap-4 pb-5 border-b border-gray-100">
                     <form x-ref="photoForm" method="POST" action="{{ route('employee.photo.update') }}" enctype="multipart/form-data" class="hidden">
                         @csrf
                         <input
@@ -85,7 +85,7 @@
                         @click="$refs.photoInput.click()"
                         :disabled="uploadingPhoto"
                         title="Change profile photo"
-                        class="group relative w-16 h-16 rounded-2xl bg-forest text-white font-extrabold text-lg flex items-center justify-center shrink-0 border border-gray-200 shadow-2xs cursor-pointer focus:outline-none focus:ring-2 focus:ring-forest/40 disabled:opacity-70"
+                        class="group relative w-16 h-16 rounded-2xl bg-forest text-white font-extrabold text-xl flex items-center justify-center shrink-0 border border-gray-200 shadow-2xs cursor-pointer focus:outline-none focus:ring-2 focus:ring-forest/40 disabled:opacity-70"
                     >
                         <div class="w-full h-full rounded-2xl overflow-hidden flex items-center justify-center relative">
                             <span>{{ $initials }}</span>
@@ -103,7 +103,7 @@
                             >
                                 <svg x-show="!uploadingPhoto" class="w-5 h-5 text-white" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
                                     <path stroke-linecap="round" stroke-linejoin="round" d="M3 9a2 2 0 012-2h.93a2 2 0 001.664-.89l.812-1.22A2 2 0 0110.07 4h3.86a2 2 0 011.664.89l.812 1.22A2 2 0 0018.07 7H19a2 2 0 012 2v9a2 2 0 01-2 2H5a2 2 0 01-2-2V9z"/>
-                                    <path stroke-linecap="round" stroke-linejoin="round" d="M15 13a3 3 0 11-6 0 3 3 0 016 0z"/>
+                                    <path stroke-linecap="round" stroke-linejoin="round" d="M15 13a3 3 0 11-6 0 3 3 0 016 0z"/> 
                                 </svg>
                                 <svg x-show="uploadingPhoto" x-cloak class="w-5 h-5 text-white animate-spin" fill="none" viewBox="0 0 24 24">
                                     <circle class="opacity-25" cx="12" cy="12" r="10" stroke="currentColor" stroke-width="4"></circle>
@@ -122,32 +122,32 @@
                     </button>
 
                     <div class="min-w-0 flex-1">
-                        <h2 class="text-base font-bold text-charcoal leading-tight truncate">
+                        <h2 class="text-lg font-bold text-charcoal leading-tight truncate">
                             {{ $empName }}
                         </h2>
-                        <span class="inline-block mt-1 px-2.5 py-0.5 rounded-full bg-forest/10 text-forest text-[11px] font-bold uppercase tracking-wide">
+                        <span class="inline-block mt-1.5 px-2.5 py-0.5 rounded-full bg-forest/10 text-forest text-xs font-bold uppercase tracking-wide">
                             {{ $employee->position ?? 'Employee' }}
                         </span>
                     </div>
                 </div>
 
                 <!-- Read-Only Account & Kiosk Details -->
-                <div class="space-y-3 text-xs">
+                <div class="space-y-3.5">
                     <!-- Login Email -->
-                    <div class="p-3 rounded-xl bg-softbg border border-gray-200/90">
-                        <span class="block text-[10px] font-bold uppercase tracking-wider text-gray-400">Login Email</span>
-                        <span class="block font-semibold text-charcoal mt-0.5 break-all">{{ $user->email }}</span>
+                    <div class="p-3.5 rounded-xl bg-softbg border border-gray-200/90">
+                        <span class="block text-xs font-bold uppercase tracking-wider text-gray-500">Login Email</span>
+                        <span class="block text-sm font-semibold text-charcoal mt-1 break-all">{{ $user->email }}</span>
                     </div>
 
                     <!-- QR Code ID & 6-Digit PIN (Masked + Eye Toggles) -->
-                    <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                    <div class="grid grid-cols-1 sm:grid-cols-2 gap-3.5">
                         <!-- QR Code ID -->
-                        <div class="p-3 rounded-xl bg-softbg border border-gray-200/90 min-w-0">
-                            <span class="block text-[10px] font-bold uppercase tracking-wider text-gray-400">QR Code ID</span>
+                        <div class="p-3.5 rounded-xl bg-softbg border border-gray-200/90 min-w-0">
+                            <span class="block text-xs font-bold uppercase tracking-wider text-gray-500">QR Code ID</span>
                             @if(!empty($employee?->qr_code))
-                                <div class="flex items-center justify-between gap-1.5 mt-0.5">
+                                <div class="flex items-center justify-between gap-2 mt-1">
                                     <span
-                                        class="font-mono text-xs font-extrabold text-charcoal truncate"
+                                        class="font-mono text-sm font-extrabold text-charcoal truncate"
                                         x-text="showQr ? {{ \Illuminate\Support\Js::from($employee->qr_code) }} : '••••••••'"
                                     >••••••••</span>
                                     <button
@@ -166,17 +166,17 @@
                                     </button>
                                 </div>
                             @else
-                                <span class="block font-mono font-bold text-charcoal mt-0.5">—</span>
+                                <span class="block font-mono text-sm font-bold text-charcoal mt-1">—</span>
                             @endif
                         </div>
 
                         <!-- 6-Digit PIN -->
-                        <div class="p-3 rounded-xl bg-forest/5 border border-forest/20 min-w-0">
-                            <span class="block text-[10px] font-bold uppercase tracking-wider text-forest">6-Digit PIN</span>
+                        <div class="p-3.5 rounded-xl bg-forest/5 border border-forest/20 min-w-0">
+                            <span class="block text-xs font-bold uppercase tracking-wider text-forest">6-Digit PIN</span>
                             @if(!empty($employee?->pin_code))
-                                <div class="flex items-center justify-between gap-1.5 mt-0.5">
+                                <div class="flex items-center justify-between gap-2 mt-1">
                                     <span
-                                        class="font-mono text-xs font-extrabold text-charcoal tracking-wider"
+                                        class="font-mono text-sm font-extrabold text-charcoal tracking-wider"
                                         x-text="showPin ? {{ \Illuminate\Support\Js::from($employee->pin_code) }} : '••••••'"
                                     >••••••</span>
                                     <button
@@ -195,15 +195,15 @@
                                     </button>
                                 </div>
                             @else
-                                <span class="block font-mono font-bold text-forest mt-0.5">—</span>
+                                <span class="block font-mono text-sm font-bold text-forest mt-1">—</span>
                             @endif
                         </div>
                     </div>
 
                     @if(!empty($employee?->date_hired))
-                        <div class="p-3 rounded-xl bg-softbg border border-gray-200/90">
-                            <span class="block text-[10px] font-bold uppercase tracking-wider text-gray-400">Date Hired</span>
-                            <span class="block font-semibold text-charcoal mt-0.5">
+                        <div class="p-3.5 rounded-xl bg-softbg border border-gray-200/90">
+                            <span class="block text-xs font-bold uppercase tracking-wider text-gray-500">Date Hired</span>
+                            <span class="block text-sm font-semibold text-charcoal mt-1">
                                 {{ \Carbon\Carbon::parse($employee->date_hired)->format('F d, Y') }}
                             </span>
                         </div>
@@ -211,8 +211,8 @@
                 </div>
             </div>
 
-            <div class="px-5 sm:px-6 py-3.5 bg-gray-50 border-t border-gray-200">
-                <p class="text-[11px] text-gray-500 leading-relaxed">
+            <div class="px-5 sm:px-6 py-4 bg-gray-50 border-t border-gray-200">
+                <p class="text-xs text-gray-600 leading-relaxed">
                     Need to update your name, email, or lost QR ID card? Contact an <strong class="text-charcoal">Admin (Owner/Manager)</strong>.
                 </p>
             </div>
@@ -226,11 +226,11 @@
 
             <div class="p-5 sm:p-6 space-y-5">
                 <!-- Password Card Header (Matched Height) -->
-                <div class="sm:min-h-[64px] flex items-center justify-between gap-3 pb-5 border-b border-gray-100">
+                <div class="sm:min-h-[68px] flex items-center justify-between gap-3 pb-5 border-b border-gray-100">
                     <div>
-                        <h2 class="text-base font-bold text-charcoal leading-tight">Change Account Password</h2>
-                        <p class="text-xs text-gray-500 mt-1">
-                            Minimum 6 characters to keep your portal account secure.
+                        <h2 class="text-lg font-bold text-charcoal leading-tight">Change Account Password</h2>
+                        <p class="text-sm text-gray-500 mt-1">
+                            Update your login password to keep your employee portal account secure.
                         </p>
                     </div>
                 </div>
@@ -239,7 +239,7 @@
                 <div class="space-y-4">
                     <!-- Current Password -->
                     <div>
-                        <label for="current_password" class="block text-xs font-semibold text-charcoal mb-1.5">
+                        <label for="current_password" class="block text-sm font-semibold text-charcoal mb-1.5">
                             Current Password
                         </label>
                         <div class="relative">
@@ -259,7 +259,7 @@
                                 class="absolute inset-y-0 right-0 px-3 flex items-center text-gray-400 hover:text-charcoal transition cursor-pointer"
                             >
                                 <svg x-show="!showCurrent" class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
-                                    <path stroke-linecap="round" stroke-linejoin="round" d="M15 12a3 3 0 11-6 0 3 3 0 016 0z"/>
+                                    <path stroke-linecap="round" stroke-linejoin="round" d="M15 12a3 3 0 11-6 0 3 3 0 016 0z"/> 
                                     <path stroke-linecap="round" stroke-linejoin="round" d="M2.458 12C3.732 7.943 7.523 5 12 5c4.478 0 8.268 2.943 9.542 7-1.274 4.057-5.064 7-9.542 7-4.477 0-8.268-2.943-9.542-7z"/>
                                 </svg>
                                 <svg x-show="showCurrent" x-cloak class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
@@ -272,7 +272,7 @@
                     <div class="grid grid-cols-1 sm:grid-cols-2 gap-4">
                         <!-- New Password -->
                         <div>
-                            <label for="password" class="block text-xs font-semibold text-charcoal mb-1.5">
+                            <label for="password" class="block text-sm font-semibold text-charcoal mb-1.5">
                                 New Password
                             </label>
                             <div class="relative">
@@ -305,7 +305,7 @@
 
                         <!-- Confirm New Password -->
                         <div>
-                            <label for="password_confirmation" class="block text-xs font-semibold text-charcoal mb-1.5">
+                            <label for="password_confirmation" class="block text-sm font-semibold text-charcoal mb-1.5">
                                 Confirm New Password
                             </label>
                             <div class="relative">
@@ -336,13 +336,32 @@
                             </div>
                         </div>
                     </div>
+
+                    <!-- Password Security Guidelines (Fills Card Evenly) -->
+                    <div class="p-4 rounded-xl bg-softbg border border-gray-200/90 space-y-2">
+                        <p class="text-xs font-bold uppercase tracking-wider text-gray-500">Password Guidelines</p>
+                        <ul class="text-xs text-gray-600 space-y-1.5">
+                            <li class="flex items-center gap-2">
+                                <span class="w-1.5 h-1.5 rounded-full bg-forest shrink-0"></span>
+                                <span>Must be at least <strong class="text-charcoal">6 characters</strong> long.</span>
+                            </li>
+                            <li class="flex items-center gap-2">
+                                <span class="w-1.5 h-1.5 rounded-full bg-forest shrink-0"></span>
+                                <span>Keep your 6-digit Kiosk PIN and portal password private from coworkers.</span>
+                            </li>
+                            <li class="flex items-center gap-2">
+                                <span class="w-1.5 h-1.5 rounded-full bg-forest shrink-0"></span>
+                                <span>If you ever get locked out, use <strong class="text-charcoal">Forgot Password</strong> on the login screen.</span>
+                            </li>
+                        </ul>
+                    </div>
                 </div>
             </div>
 
             <div class="px-5 sm:px-6 py-4 bg-gray-50 border-t border-gray-200 flex justify-end">
                 <button
                     type="submit"
-                    class="w-full sm:w-auto px-6 py-2.5 bg-forest hover:bg-forest-dark text-white text-xs sm:text-sm font-semibold rounded-xl shadow-xs transition cursor-pointer"
+                    class="w-full sm:w-auto px-6 py-2.5 bg-forest hover:bg-forest-dark text-white text-sm font-semibold rounded-xl shadow-xs transition cursor-pointer"
                 >
                     Save New Password
                 </button>
