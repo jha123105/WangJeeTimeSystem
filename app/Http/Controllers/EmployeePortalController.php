@@ -5,8 +5,10 @@ namespace App\Http\Controllers;
 use App\Models\Attendance;
 use App\Models\Employee;
 use App\Models\Schedule;
+use App\Services\AttendanceRuleEngine;
 use Carbon\Carbon;
 use Illuminate\Http\Request;
+use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Hash;
 use Illuminate\Support\Facades\Schema;
 use Illuminate\Support\Fluent;
@@ -15,6 +17,10 @@ class EmployeePortalController extends Controller
 {
     public function index()
     {
+        if (class_exists(AttendanceRuleEngine::class)) {
+            AttendanceRuleEngine::syncTodayAutoAbsents();
+        }
+
         $employee = $this->currentEmployee();
         $today    = Carbon::today();
         $dayName  = $today->format('l');
@@ -174,10 +180,14 @@ class EmployeePortalController extends Controller
 
     public function attendance(Request $request)
     {
+        if (class_exists(AttendanceRuleEngine::class)) {
+            AttendanceRuleEngine::syncTodayAutoAbsents();
+        }
+
         $employee = $this->currentEmployee();
         $dateCol  = Schema::hasColumn('attendances', 'date') ? 'date' : 'time_in';
         $period   = $request->get('period', 'week'); // 'week', 'month', 'all'
-        $status   = $request->get('status', 'all');  // 'all', 'on_time', 'late', 'absent', 'undertime'
+        $status   = $request->get('status', 'all');  // 'all', 'on_time', 'present', 'late', 'absent', 'undertime'
 
         $baseQuery = Attendance::where('employee_id', $employee->id);
 
@@ -206,9 +216,19 @@ class EmployeePortalController extends Controller
             'total_hours' => number_format($totalHours, 1),
         ];
 
-        // Apply status filter
+        // Apply status filter (handles both 'on_time' and 'present'/'unscheduled')
         if ($status !== 'all') {
-            $baseQuery->whereRaw('LOWER(status) = ?', [strtolower($status)]);
+            $normalizedStatus = strtolower((string) $status);
+            if (in_array($normalizedStatus, ['on_time', 'present'], true)) {
+                $baseQuery->whereIn(DB::raw('LOWER(status)'), ['present', 'unscheduled', 'on_time']);
+            } elseif ($normalizedStatus === 'undertime' && Schema::hasColumn('attendances', 'undertime_minutes')) {
+                $baseQuery->where(function ($q) {
+                    $q->whereRaw('LOWER(status) = ?', ['undertime'])
+                      ->orWhere('undertime_minutes', '>', 0);
+                });
+            } else {
+                $baseQuery->whereRaw('LOWER(status) = ?', [$normalizedStatus]);
+            }
         }
 
         $attendances = $baseQuery

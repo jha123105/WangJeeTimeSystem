@@ -13,6 +13,9 @@ class DashboardController extends Controller
 {
     public function index()
     {
+        // Keep auto-absent rows synced whenever the Dashboard is opened
+        AttendanceRuleEngine::syncTodayAutoAbsents();
+
         $now           = Carbon::now();
         $today         = $now->toDateString();
         $todayName     = $now->format('l');
@@ -36,10 +39,13 @@ class DashboardController extends Controller
         // =====================================================================
         $todayLogs = Attendance::whereDate('date', $today)->get();
 
-        $onTimeToday       = $todayLogs->whereIn('status', ['present', 'unscheduled'])->count();
+        // Include 'undertime' so the KPI card matches the 7-Day Trend Chart for on-time arrivals
+        $onTimeToday       = $todayLogs->whereIn('status', ['present', 'unscheduled', 'undertime'])->count();
         $unscheduledToday  = $todayLogs->where('status', 'unscheduled')->count();
         $undertimeToday    = $todayLogs->where('status', 'undertime')->count();
-        $totalPresentToday = $todayLogs->whereIn('status', ['present', 'unscheduled', 'late', 'undertime'])->count();
+        $totalPresentToday = $todayLogs
+            ->filter(fn ($log) => !is_null($log->time_in) && in_array(strtolower((string) $log->status), ['present', 'unscheduled', 'late', 'undertime'], true))
+            ->count();
 
         // Currently on floor (clocked in, not yet timed out) vs completed shift
         $onDutyNowCount      = $todayLogs->whereNotNull('time_in')->whereNull('time_out')->count();
@@ -78,8 +84,19 @@ class DashboardController extends Controller
                 return $log;
             });
 
-        // 2. ABSENT TODAY (Scheduled today, shift start time has passed, and no Time In recorded)
-        $loggedTodayIds = $todayLogs->pluck('employee_id')->toArray();
+        // 2. ABSENT TODAY (Scheduled today, shift start has passed, and NO actual Time In recorded)
+        // Exclude auto-absent placeholders (time_in is null or status === 'absent') so ended shifts remain counted all day
+        $clockedInTodayIds = $todayLogs
+            ->filter(fn ($log) => !is_null($log->time_in) && strtolower((string) $log->status) !== 'absent')
+            ->pluck('employee_id')
+            ->unique()
+            ->toArray();
+
+        $explicitAbsentTodayIds = $todayLogs
+            ->filter(fn ($log) => strtolower((string) $log->status) === 'absent')
+            ->pluck('employee_id')
+            ->unique()
+            ->toArray();
 
         $scheduledTodayEmployees = Employee::with(['schedules' => function ($q) use ($todayName) {
                 $q->whereRaw('LOWER(day_of_week) = ?', [strtolower($todayName)]);
@@ -93,15 +110,20 @@ class DashboardController extends Controller
         $scheduledTodayCount = $scheduledTodayEmployees->count();
 
         $absentEmployees = $scheduledTodayEmployees
-            ->whereNotIn('id', $loggedTodayIds)
-            ->filter(function ($employee) use ($today, $now) {
+            ->whereNotIn('id', $clockedInTodayIds)
+            ->filter(function ($employee) use ($today, $now, $explicitAbsentTodayIds) {
                 $schedule = $employee->schedules->first();
+                $employee->today_schedule = $schedule;
+
+                if (in_array($employee->id, $explicitAbsentTodayIds, true)) {
+                    return true;
+                }
+
                 if (!$schedule || empty($schedule->start_time)) {
                     return false;
                 }
 
                 $shiftStart = Carbon::parse($today . ' ' . Carbon::parse($schedule->start_time)->format('H:i:s'));
-                $employee->today_schedule = $schedule;
 
                 return $now->gte($shiftStart);
             })
@@ -118,12 +140,19 @@ class DashboardController extends Controller
         // =====================================================================
         $yesterdayLogs = Attendance::whereDate('date', $yesterday)->get();
 
-        $onTimeYesterday       = $yesterdayLogs->whereIn('status', ['present', 'unscheduled'])->count();
+        $onTimeYesterday       = $yesterdayLogs->whereIn('status', ['present', 'unscheduled', 'undertime'])->count();
         $lateYesterday         = $yesterdayLogs->where('status', 'late')->count();
-        $totalPresentYesterday = $yesterdayLogs->whereIn('status', ['present', 'unscheduled', 'late', 'undertime'])->count();
+        $totalPresentYesterday = $yesterdayLogs
+            ->filter(fn ($log) => !is_null($log->time_in) && in_array(strtolower((string) $log->status), ['present', 'unscheduled', 'late', 'undertime'], true))
+            ->count();
         $hoursYesterday        = round((float) $yesterdayLogs->sum('total_hours'), 2);
 
-        $loggedYesterdayIds = $yesterdayLogs->whereNotIn('status', ['absent'])->pluck('employee_id')->toArray();
+        $loggedYesterdayIds = $yesterdayLogs
+            ->filter(fn ($log) => !is_null($log->time_in) && strtolower((string) $log->status) !== 'absent')
+            ->pluck('employee_id')
+            ->unique()
+            ->toArray();
+
         $scheduledYesterdayCount = Schedule::whereRaw('LOWER(day_of_week) = ?', [strtolower($yesterdayName)])
             ->whereHas('employee')
             ->count();

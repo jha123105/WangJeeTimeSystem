@@ -1,0 +1,1275 @@
+yushie@Samsung:/opt/lampp/htdocs/wangjeetime$ cat app/Services/AttendanceRuleEngine.php \
+    app/Http/Controllers/Admin/ReportController.php \
+    app/Http/Controllers/Admin/ScheduleController.php \
+    app/Http/Controllers/EmployeePortalController.php
+<?php
+
+namespace App\Services;
+
+use App\Models\Attendance;
+use App\Models\Schedule;
+use Carbon\Carbon;
+use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Facades\Schema;
+
+class AttendanceRuleEngine
+{
+    /**
+     * Automatically mark active employees with a scheduled shift today as 'absent'
+     * once their shift end_time has passed and they have no attendance record.
+     */
+    public static function syncTodayAutoAbsents(): int
+    {
+        $now     = Carbon::now();
+        $today   = $now->copy()->startOfDay();
+        $dayName = $now->format('l');
+        $dateCol = Schema::hasColumn('attendances', 'date') ? 'date' : 'time_in';
+
+        $scheduledToday = Schedule::with('employee')
+            ->whereRaw('LOWER(day_of_week) = ?', [strtolower($dayName)])
+            ->get();
+
+        if ($scheduledToday->isEmpty()) {
+            return 0;
+        }
+
+        $timeInNullable = self::isColumnNullable('attendances', 'time_in');
+        $absentStatus   = self::resolveAllowedStatus('absent', 'late');
+        $markedCount    = 0;
+
+        foreach ($scheduledToday as $schedule) {
+            $employee = $schedule->employee;
+
+            if (!$employee || $employee->trashed()) {
+                continue;
+            }
+
+            $shiftEnd = Carbon::parse($today->toDateString() . ' ' . $schedule->end_time);
+
+            // Only trigger Auto-Absent after the scheduled shift end_time has passed
+            if ($now->lessThanOrEqualTo($shiftEnd)) {
+                continue;
+            }
+
+            $exists = Attendance::where('employee_id', $employee->id)
+                ->where(function ($q) use ($today, $dateCol) {
+                    $q->whereDate($dateCol, $today);
+                    if ($dateCol === 'time_in') {
+                        $q->orWhere(function ($sub) use ($today) {
+                            $sub->whereNull('time_in')
+                                ->whereDate('created_at', $today);
+                        });
+                    } else {
+                        $q->orWhere(function ($sub) use ($today, $dateCol) {
+                            $sub->whereNull($dateCol)
+                                ->whereDate('created_at', $today);
+                        });
+                    }
+                })
+                ->exists();
+
+            if ($exists) {
+                continue;
+            }
+
+            $data = [
+                'employee_id' => $employee->id,
+                'time_in'     => $timeInNullable ? null : $shiftEnd,
+                'time_out'    => null,
+                'status'      => $absentStatus,
+            ];
+
+            if (Schema::hasColumn('attendances', 'date')) {
+                $data['date'] = $today->toDateString();
+            }
+            if (Schema::hasColumn('attendances', 'method')) {
+                $data['method'] = 'system';
+            }
+            if (Schema::hasColumn('attendances', 'late_minutes')) {
+                $data['late_minutes'] = 0;
+            }
+            if (Schema::hasColumn('attendances', 'undertime_minutes')) {
+                $data['undertime_minutes'] = 0;
+            }
+            if (Schema::hasColumn('attendances', 'total_hours')) {
+                $data['total_hours'] = 0;
+            }
+
+            Attendance::create($data);
+            $markedCount++;
+        }
+
+        return $markedCount;
+    }
+
+    /**
+     * Evaluate Time-In against today's schedule (if assigned) or treat as Verbal/Unscheduled.
+     */
+    public static function evaluateTimeIn(Carbon $timeIn, ?Schedule $schedule, int $defaultGrace = 15): array
+    {
+        if (!$schedule) {
+            return [
+                'status'       => self::resolveAllowedStatus('unscheduled', 'present'),
+                'late_minutes' => 0,
+                'is_scheduled' => false,
+            ];
+        }
+
+        $shiftStart = Carbon::parse($timeIn->toDateString() . ' ' . $schedule->start_time);
+        $graceMins  = (int) ($schedule->grace_period_minutes ?? $defaultGrace);
+        $lateCutoff = $shiftStart->copy()->addMinutes($graceMins);
+
+        if ($timeIn->greaterThan($lateCutoff)) {
+            return [
+                'status'       => 'late',
+                'late_minutes' => max(1, (int) abs($shiftStart->diffInMinutes($timeIn))),
+                'is_scheduled' => true,
+            ];
+        }
+
+        return [
+            'status'       => 'present',
+            'late_minutes' => 0,
+            'is_scheduled' => true,
+        ];
+    }
+
+    /**
+     * Evaluate Time-Out against today's schedule (if assigned) or compute pure worked hours.
+     */
+    public static function evaluateTimeOut(
+        Carbon $timeIn,
+        Carbon $timeOut,
+        ?Schedule $schedule,
+        string $arrivalStatus = 'present'
+    ): array {
+        $workedMinutes = max(0, (int) abs($timeIn->diffInMinutes($timeOut)));
+        $totalHours    = round($workedMinutes / 60, 2);
+
+        if (!$schedule) {
+            return [
+                'status'            => self::resolveAllowedStatus('unscheduled', 'present'),
+                'undertime_minutes' => 0,
+                'total_hours'       => $totalHours,
+                'is_scheduled'      => false,
+            ];
+        }
+
+        $shiftEnd = Carbon::parse($timeOut->toDateString() . ' ' . $schedule->end_time);
+
+        if ($timeOut->lessThan($shiftEnd)) {
+            $preservedArrival = strtolower($arrivalStatus) === 'late' ? 'late' : 'present';
+            return [
+                'status'            => self::resolveAllowedStatus('undertime', $preservedArrival),
+                'undertime_minutes' => max(1, (int) abs($timeOut->diffInMinutes($shiftEnd))),
+                'total_hours'       => $totalHours,
+                'is_scheduled'      => true,
+            ];
+        }
+
+        $preservedArrival = strtolower($arrivalStatus) === 'late' ? 'late' : 'present';
+
+        return [
+            'status'            => $preservedArrival,
+            'undertime_minutes' => 0,
+            'total_hours'       => $totalHours,
+            'is_scheduled'      => true,
+        ];
+    }
+
+    /**
+     * Recalculate today's attendance log for an employee after their schedule is added, edited, or cleared.
+     */
+    public static function recalculateTodayForEmployee(int $employeeId): void
+    {
+        $today   = Carbon::today();
+        $dayName = $today->format('l');
+        $dateCol = Schema::hasColumn('attendances', 'date') ? 'date' : 'time_in';
+
+        $todayLog = Attendance::where('employee_id', $employeeId)
+            ->where(function ($q) use ($today, $dateCol) {
+                $q->whereDate($dateCol, $today);
+                if ($dateCol !== 'created_at') {
+                    $q->orWhere(function ($sub) use ($today) {
+                        $sub->whereNull('time_in')
+                            ->whereDate('created_at', $today);
+                    });
+                }
+            })
+            ->latest('id')
+            ->first();
+
+        $schedule = Schedule::where('employee_id', $employeeId)
+            ->whereRaw('LOWER(day_of_week) = ?', [strtolower($dayName)])
+            ->first();
+
+        if (!$todayLog) {
+            if ($schedule) {
+                self::syncTodayAutoAbsents();
+            }
+            return;
+        }
+
+        $isAutoAbsentPlaceholder = strtolower((string) $todayLog->status) === 'absent'
+            && is_null($todayLog->time_out)
+            && (is_null($todayLog->time_in) || (float) ($todayLog->total_hours ?? 0) === 0.0);
+
+        if ($isAutoAbsentPlaceholder) {
+            if (!$schedule) {
+                $todayLog->delete();
+            } else {
+                $shiftEnd = Carbon::parse($today->toDateString() . ' ' . $schedule->end_time);
+                if (Carbon::now()->lessThanOrEqualTo($shiftEnd)) {
+                    $todayLog->delete();
+                }
+            }
+            return;
+        }
+
+        $timeIn = self::parseTimestamp($todayLog, 'time_in', $today);
+        if (!$timeIn) {
+            return;
+        }
+
+        $defaultGrace = self::getSettingInt(['default_grace_period', 'grace_period_minutes', 'grace_period'], 15);
+        $inEval       = self::evaluateTimeIn($timeIn, $schedule, $defaultGrace);
+
+        $updates = [
+            'status' => $inEval['status'],
+        ];
+
+        if (Schema::hasColumn('attendances', 'late_minutes')) {
+            $updates['late_minutes'] = $inEval['late_minutes'];
+        }
+
+        $timeOut = self::parseTimestamp($todayLog, 'time_out', $today);
+        if ($timeOut) {
+            $outEval           = self::evaluateTimeOut($timeIn, $timeOut, $schedule, $inEval['status']);
+            $updates['status'] = $outEval['status'];
+
+            if (Schema::hasColumn('attendances', 'undertime_minutes')) {
+                $updates['undertime_minutes'] = $outEval['undertime_minutes'];
+            }
+            if (Schema::hasColumn('attendances', 'total_hours')) {
+                $updates['total_hours'] = $outEval['total_hours'];
+            }
+        } else {
+            if (Schema::hasColumn('attendances', 'undertime_minutes')) {
+                $updates['undertime_minutes'] = 0;
+            }
+        }
+
+        $todayLog->update($updates);
+    }
+
+    public static function parseTimestamp(Attendance $log, string $column, Carbon $fallbackDate): ?Carbon
+    {
+        $raw = $log->getRawOriginal($column);
+        if (empty($raw)) {
+            return null;
+        }
+
+        if (strlen(trim((string) $raw)) <= 8) {
+            $datePart = $log->getRawOriginal('date') ?: $fallbackDate->toDateString();
+            return Carbon::parse(trim((string) $datePart) . ' ' . trim((string) $raw));
+        }
+
+        return Carbon::parse($raw);
+    }
+
+    public static function getSettingInt(array $keys, int $default): int
+    {
+        if (!Schema::hasTable('settings')) {
+            return $default;
+        }
+
+        if (Schema::hasColumn('settings', 'key') && Schema::hasColumn('settings', 'value')) {
+            foreach ($keys as $key) {
+                $row = DB::table('settings')->where('key', $key)->first();
+                if ($row && is_numeric($row->value)) {
+                    return (int) $row->value;
+                }
+            }
+        }
+
+        $firstRow = DB::table('settings')->first();
+        if ($firstRow) {
+            foreach ($keys as $col) {
+                if (isset($firstRow->{$col}) && is_numeric($firstRow->{$col})) {
+                    return (int) $firstRow->{$col};
+                }
+            }
+        }
+
+        return $default;
+    }
+
+    public static function resolveAllowedStatus(string $desired, string $fallback = 'present'): string
+    {
+        try {
+            $col = DB::select("SHOW COLUMNS FROM attendances LIKE 'status'");
+            if (!empty($col) && isset($col[0]->Type)) {
+                $type = strtolower((string) $col[0]->Type);
+                if (str_starts_with($type, 'enum(') && !str_contains($type, "'" . strtolower($desired) . "'")) {
+                    return $fallback;
+                }
+            }
+        } catch (\Throwable $e) {
+            // Non-MySQL driver allows arbitrary strings
+        }
+
+        return $desired;
+    }
+
+    private static function isColumnNullable(string $table, string $column): bool
+    {
+        try {
+            $col = DB::select("SHOW COLUMNS FROM {$table} LIKE '{$column}'");
+            if (!empty($col) && isset($col[0]->Null)) {
+                return strtoupper((string) $col[0]->Null) === 'YES';
+            }
+        } catch (\Throwable $e) {
+            // Default to nullable
+        }
+
+        return true;
+    }
+}<?php
+
+namespace App\Http\Controllers\Admin;
+
+use App\Http\Controllers\Controller;
+use App\Models\Attendance;
+use App\Services\AttendanceRuleEngine;
+use Barryvdh\DomPDF\Facade\Pdf;
+use Carbon\Carbon;
+use Illuminate\Http\Request;
+use Illuminate\Support\Facades\Schema;
+
+class ReportController extends Controller
+{
+    public function index(Request $request)
+    {
+        if (class_exists(AttendanceRuleEngine::class)) {
+            AttendanceRuleEngine::syncTodayAutoAbsents();
+        }
+
+        [$startDate, $endDate, $status, $period, $search] = $this->resolveFilters($request);
+
+        $logs = $this->queryLogs($startDate, $endDate, $status, $search)
+            ->orderByDesc('date')
+            ->orderByDesc('time_in')
+            ->orderByDesc('id')
+            ->paginate(20)
+            ->withQueryString();
+
+        $summaryQuery = $this->queryLogs($startDate, $endDate, $status, $search);
+
+        $summary = [
+            'total_logs'  => (clone $summaryQuery)->count(),
+            'present'     => (clone $summaryQuery)->where('status', 'present')->count(),
+            'late'        => (clone $summaryQuery)->where('status', 'late')->count(),
+            'absent'      => (clone $summaryQuery)->where('status', 'absent')->count(),
+            'total_hours' => round((float) (clone $summaryQuery)->sum('total_hours'), 2),
+        ];
+
+        return view('admin.reports.index', compact(
+            'logs',
+            'startDate',
+            'endDate',
+            'status',
+            'period',
+            'search',
+            'summary'
+        ));
+    }
+
+    public function exportCsv(Request $request)
+    {
+        if (class_exists(AttendanceRuleEngine::class)) {
+            AttendanceRuleEngine::syncTodayAutoAbsents();
+        }
+
+        [$startDate, $endDate, $status, , $search] = $this->resolveFilters($request);
+
+        $logs = $this->queryLogs($startDate, $endDate, $status, $search)
+            ->orderBy('date')
+            ->orderBy('time_in')
+            ->orderBy('id')
+            ->get();
+
+        $filename = "wangjeetime-attendance-{$startDate}-to-{$endDate}.csv";
+
+        return response()->streamDownload(function () use ($logs) {
+            $handle = fopen('php://output', 'w');
+            // UTF-8 BOM so Microsoft Excel opens columns and characters cleanly
+            fwrite($handle, "\xEF\xBB\xBF");
+            fputcsv($handle, ['Employee Name', 'Position', 'Date', 'Time In', 'Time Out', 'Total Hours', 'Method', 'Status']);
+
+            foreach ($logs as $log) {
+                $statusText = $this->formatExportStatus($log);
+
+                fputcsv($handle, [
+                    $log->employee->full_name ?? 'N/A',
+                    $log->employee->position ?? 'N/A',
+                    $log->date ? Carbon::parse($log->date)->format('Y-m-d') : '-',
+                    $log->time_in ? Carbon::parse($log->time_in)->format('h:i:s A') : '-',
+                    $log->time_out ? Carbon::parse($log->time_out)->format('h:i:s A') : '-',
+                    number_format((float) ($log->total_hours ?? 0), 2),
+                    $log->method ? strtoupper((string) $log->method) : '-',
+                    $statusText,
+                ]);
+            }
+
+            fclose($handle);
+        }, $filename, [
+            'Content-Type' => 'text/csv; charset=UTF-8',
+        ]);
+    }
+
+    public function exportPdf(Request $request)
+    {
+        if (class_exists(AttendanceRuleEngine::class)) {
+            AttendanceRuleEngine::syncTodayAutoAbsents();
+        }
+
+        [$startDate, $endDate, $status, , $search] = $this->resolveFilters($request);
+
+        $logs = $this->queryLogs($startDate, $endDate, $status, $search)
+            ->orderBy('date')
+            ->orderBy('time_in')
+            ->orderBy('id')
+            ->get();
+
+        $summary = [
+            'total_logs'  => $logs->count(),
+            'present'     => $logs->where('status', 'present')->count(),
+            'late'        => $logs->where('status', 'late')->count(),
+            'absent'      => $logs->where('status', 'absent')->count(),
+            'total_hours' => round((float) $logs->sum('total_hours'), 2),
+        ];
+
+        $pdf = Pdf::loadView('admin.reports.pdf', compact('logs', 'startDate', 'endDate', 'status', 'search', 'summary'))
+            ->setPaper('a4', 'landscape');
+
+        return $pdf->download("wangjeetime-attendance-{$startDate}-to-{$endDate}.pdf");
+    }
+
+    private function resolveFilters(Request $request): array
+    {
+        $period = trim((string) ($request->input('period') ?? ''));
+        $status = strtolower(trim((string) ($request->input('status') ?? '')));
+        $search = trim((string) ($request->input('search') ?? ''));
+
+        $allowedStatuses = ['present', 'unscheduled', 'late', 'undertime', 'absent'];
+        if (!in_array($status, $allowedStatuses, true)) {
+            $status = '';
+        }
+
+        if ($period === 'daily') {
+            $startDate = Carbon::today()->toDateString();
+            $endDate   = Carbon::today()->toDateString();
+        } elseif ($period === 'weekly') {
+            $startDate = Carbon::now()->startOfWeek()->toDateString();
+            $endDate   = Carbon::now()->endOfWeek()->toDateString();
+        } elseif ($period === 'monthly') {
+            $startDate = Carbon::now()->startOfMonth()->toDateString();
+            $endDate   = Carbon::now()->endOfMonth()->toDateString();
+        } else {
+            $period    = '';
+            $startDate = $this->sanitizeDate($request->input('start_date'), Carbon::now()->startOfMonth()->toDateString());
+            $endDate   = $this->sanitizeDate($request->input('end_date'), Carbon::today()->toDateString());
+
+            if (Carbon::parse($startDate)->gt(Carbon::parse($endDate))) {
+                [$startDate, $endDate] = [$endDate, $startDate];
+            }
+        }
+
+        return [$startDate, $endDate, $status, $period, $search];
+    }
+
+    private function sanitizeDate(?string $value, string $fallback): string
+    {
+        if (!$value) {
+            return $fallback;
+        }
+
+        try {
+            return Carbon::parse($value)->toDateString();
+        } catch (\Throwable $e) {
+            return $fallback;
+        }
+    }
+
+    private function queryLogs(string $startDate, string $endDate, string $status = '', string $search = '')
+    {
+        $hasUndertimeCol = Schema::hasColumn('attendances', 'undertime_minutes');
+
+        return Attendance::with(['employee' => function ($q) {
+                $q->withTrashed();
+            }])
+            ->whereDate('date', '>=', $startDate)
+            ->whereDate('date', '<=', $endDate)
+            ->when($status !== '', function ($q) use ($status, $hasUndertimeCol) {
+                if ($status === 'undertime' && $hasUndertimeCol) {
+                    $q->where(function ($sub) {
+                        $sub->where('status', 'undertime')
+                            ->orWhere('undertime_minutes', '>', 0);
+                    });
+                } else {
+                    $q->where('status', $status);
+                }
+            })
+            ->when($search !== '', function ($q) use ($search) {
+                $term = '%' . mb_strtolower($search) . '%';
+                $q->whereHas('employee', function ($eq) use ($term) {
+                    $eq->withTrashed()->where(function ($sub) use ($term) {
+                        $sub->whereRaw('LOWER(full_name) LIKE ?', [$term])
+                            ->orWhereRaw('LOWER(position) LIKE ?', [$term])
+                            ->orWhereRaw('LOWER(qr_code) LIKE ?', [$term])
+                            ->orWhereRaw('LOWER(pin_code) LIKE ?', [$term]);
+                    });
+                });
+            });
+    }
+
+    private function formatExportStatus($log): string
+    {
+        $st = strtolower((string) ($log->status ?? ''));
+        $label = match ($st) {
+            'present'     => 'ON TIME',
+            'unscheduled' => 'UNSCHEDULED',
+            ''            => '-',
+            default       => strtoupper($st),
+        };
+
+        $ut = (int) ($log->undertime_minutes ?? 0);
+        if ($ut > 0) {
+            $label .= " (-{$ut}m UT)";
+        }
+
+        return $label;
+    }
+}
+<?php
+
+namespace App\Http\Controllers\Admin;
+
+use App\Http\Controllers\Controller;
+use App\Models\Employee;
+use App\Models\Schedule;
+use App\Services\AttendanceRuleEngine;
+use Carbon\Carbon;
+use Illuminate\Http\Request;
+use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Facades\Route;
+use Illuminate\Support\Facades\Schema;
+
+class ScheduleController extends Controller
+{
+    public function index(Request $request)
+    {
+        AttendanceRuleEngine::syncTodayAutoAbsents();
+
+        $search = trim((string) $request->get('search', ''));
+
+        $employees = Employee::with('schedules')
+            ->when($search !== '', function ($q) use ($search) {
+                $term = '%' . mb_strtolower($search) . '%';
+                $q->where(function ($sub) use ($term) {
+                    $sub->whereRaw('LOWER(full_name) LIKE ?', [$term])
+                        ->orWhereRaw('LOWER(position) LIKE ?', [$term])
+                        ->orWhereRaw('LOWER(qr_code) LIKE ?', [$term]);
+                });
+            })
+            ->orderBy('full_name')
+            ->get();
+
+        $allEmployees = Employee::with('schedules')
+            ->orderBy('full_name')
+            ->get();
+
+        // Wangjee Agribiotech Operating Days: Monday to Saturday (Sunday removed)
+        $daysOfWeek = ['Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday'];
+        $weekStart  = Carbon::now()->startOfWeek(Carbon::MONDAY);
+
+        $weekDaysMeta = collect($daysOfWeek)->map(function ($day, $idx) use ($weekStart) {
+            $date = $weekStart->copy()->addDays($idx);
+            return [
+                'name'        => $day,
+                'short'       => substr($day, 0, 3),
+                'date_label'  => $date->format('M d'),
+                'is_today'    => $date->isToday(),
+                'is_tomorrow' => $date->isTomorrow(),
+            ];
+        })->values()->all();
+
+        $todayName = Carbon::now()->format('l');
+        $todayScheduledCount = in_array($todayName, $daysOfWeek, true)
+            ? $allEmployees->filter(function ($emp) use ($todayName) {
+                return $emp->schedules->contains(
+                    fn ($s) => strtolower($s->day_of_week) === strtolower($todayName)
+                );
+            })->count()
+            : 0;
+
+        return view('admin.schedules.index', compact(
+            'employees',
+            'allEmployees',
+            'daysOfWeek',
+            'weekDaysMeta',
+            'todayName',
+            'todayScheduledCount',
+            'search'
+        ));
+    }
+
+    public function store(Request $request)
+    {
+        $mode        = $request->input('mode', 'daily_dispatch');
+        $hasGraceCol = Schema::hasColumn('schedules', 'grace_period_minutes');
+        $validDays   = 'Monday,Tuesday,Wednesday,Thursday,Friday,Saturday';
+
+        // =====================================================================
+        // MODE 1: SINGLE CELL QUICK EDIT
+        // =====================================================================
+        if ($mode === 'single_cell') {
+            $validated = $request->validate([
+                'employee_id'          => ['required', 'exists:employees,id'],
+                'day_of_week'          => ['required', "in:{$validDays}"],
+                'is_rest'              => ['nullable', 'boolean'],
+                'start_time'           => ['required_unless:is_rest,1', 'nullable'],
+                'end_time'             => ['required_unless:is_rest,1', 'nullable', 'after:start_time'],
+                'grace_period_minutes' => ['nullable', 'integer', 'min:0', 'max:120'],
+            ], [
+                'end_time.after' => 'Shift end time must be later than start time.',
+            ]);
+
+            $employee = Employee::findOrFail($validated['employee_id']);
+            $day      = $validated['day_of_week'];
+
+            if ($request->boolean('is_rest')) {
+                Schedule::where('employee_id', $employee->id)
+                    ->where('day_of_week', $day)
+                    ->delete();
+
+                AttendanceRuleEngine::recalculateTodayForEmployee($employee->id);
+
+                return $this->redirectToIndex()
+                    ->with('success', "{$employee->full_name} set to Rest Day on {$day}.");
+            }
+
+            $attributes = [
+                'start_time' => $validated['start_time'],
+                'end_time'   => $validated['end_time'],
+            ];
+
+            if ($hasGraceCol) {
+                $attributes['grace_period_minutes'] = (int) ($validated['grace_period_minutes'] ?? 15);
+            }
+
+            Schedule::updateOrCreate(
+                [
+                    'employee_id' => $employee->id,
+                    'day_of_week' => $day,
+                ],
+                $attributes
+            );
+
+            AttendanceRuleEngine::recalculateTodayForEmployee($employee->id);
+
+            $startFmt = Carbon::parse($validated['start_time'])->format('g:i A');
+            $endFmt   = Carbon::parse($validated['end_time'])->format('g:i A');
+
+            return $this->redirectToIndex()
+                ->with('success', "Updated {$employee->full_name}'s {$day} shift to {$startFmt} – {$endFmt}.");
+        }
+
+        // =====================================================================
+        // MODE 2: PER-EMPLOYEE FULL WEEK EDITOR (MON–SAT)
+        // =====================================================================
+        if ($mode === 'employee_week') {
+            $validated = $request->validate([
+                'employee_id'          => ['required', 'exists:employees,id'],
+                'grace_period_minutes' => ['nullable', 'integer', 'min:0', 'max:120'],
+                'week'                 => ['required', 'array'],
+            ]);
+
+            $employee  = Employee::findOrFail($validated['employee_id']);
+            $graceMins = (int) ($validated['grace_period_minutes'] ?? 15);
+            $daysList  = ['Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday'];
+
+            foreach ($daysList as $day) {
+                $dayInput = $validated['week'][$day] ?? [];
+                if (!empty($dayInput['active'])) {
+                    $st = $dayInput['start_time'] ?? null;
+                    $et = $dayInput['end_time'] ?? null;
+                    if (!$st || !$et || strtotime($et) <= strtotime($st)) {
+                        return back()->with('error', "Invalid shift hours on {$day}: End time must be after start time.");
+                    }
+                }
+            }
+
+            DB::transaction(function () use ($employee, $validated, $daysList, $hasGraceCol, $graceMins) {
+                foreach ($daysList as $day) {
+                    $dayInput = $validated['week'][$day] ?? [];
+
+                    if (!empty($dayInput['active'])) {
+                        $attributes = [
+                            'start_time' => $dayInput['start_time'],
+                            'end_time'   => $dayInput['end_time'],
+                        ];
+                        if ($hasGraceCol) {
+                            $attributes['grace_period_minutes'] = $graceMins;
+                        }
+
+                        Schedule::updateOrCreate(
+                            [
+                                'employee_id' => $employee->id,
+                                'day_of_week' => $day,
+                            ],
+                            $attributes
+                        );
+                    } else {
+                        Schedule::where('employee_id', $employee->id)
+                            ->where('day_of_week', $day)
+                            ->delete();
+                    }
+                }
+            });
+
+            AttendanceRuleEngine::recalculateTodayForEmployee($employee->id);
+
+            return $this->redirectToIndex()
+                ->with('success', "Saved Mon–Sat schedule for {$employee->full_name}.");
+        }
+
+        // =====================================================================
+        // MODE 3: DAILY DISPATCH / BULK ASSIGN (MON–SAT)
+        // =====================================================================
+        $validated = $request->validate([
+            'employee_ids'         => ['required', 'array', 'min:1'],
+            'employee_ids.*'       => ['exists:employees,id'],
+            'days'                 => ['required', 'array', 'min:1'],
+            'days.*'               => ["in:{$validDays}"],
+            'start_time'           => ['required'],
+            'end_time'             => ['required', 'after:start_time'],
+            'grace_period_minutes' => ['nullable', 'integer', 'min:0', 'max:120'],
+            'replace_unselected'   => ['nullable', 'boolean'],
+        ], [
+            'employee_ids.required' => 'Select at least one employee for this shift.',
+            'employee_ids.min'      => 'Select at least one employee for this shift.',
+            'days.required'         => 'Select at least one operating day (Mon–Sat).',
+            'days.min'              => 'Select at least one operating day (Mon–Sat).',
+            'end_time.after'        => 'Shift end time must be later than start time.',
+        ]);
+
+        $graceMins = (int) ($validated['grace_period_minutes'] ?? 15);
+
+        DB::transaction(function () use ($validated, $request, $hasGraceCol, $graceMins) {
+            if ($request->boolean('replace_unselected')) {
+                Schedule::whereIn('day_of_week', $validated['days'])
+                    ->whereNotIn('employee_id', $validated['employee_ids'])
+                    ->delete();
+            }
+
+            foreach ($validated['employee_ids'] as $employeeId) {
+                foreach ($validated['days'] as $day) {
+                    $attributes = [
+                        'start_time' => $validated['start_time'],
+                        'end_time'   => $validated['end_time'],
+                    ];
+
+                    if ($hasGraceCol) {
+                        $attributes['grace_period_minutes'] = $graceMins;
+                    }
+
+                    Schedule::updateOrCreate(
+                        [
+                            'employee_id' => $employeeId,
+                            'day_of_week' => $day,
+                        ],
+                        $attributes
+                    );
+                }
+            }
+        });
+
+        Employee::pluck('id')->each(
+            fn ($empId) => AttendanceRuleEngine::recalculateTodayForEmployee((int) $empId)
+        );
+
+        $empCount = count($validated['employee_ids']);
+        $dayLabel = implode(', ', $validated['days']);
+
+        return $this->redirectToIndex()
+            ->with('success', "Dispatched {$empCount} employee(s) for {$dayLabel}.");
+    }
+
+    public function copy(Request $request)
+    {
+        $copyMode    = $request->input('copy_mode', 'day');
+        $hasGraceCol = Schema::hasColumn('schedules', 'grace_period_minutes');
+        $validDays   = 'Monday,Tuesday,Wednesday,Thursday,Friday,Saturday';
+
+        // =====================================================================
+        // COPY MODE A: CLEAR WEEK OR SINGLE EMPLOYEE SCHEDULE
+        // =====================================================================
+        if ($copyMode === 'clear') {
+            $employeeId = $request->input('employee_id');
+
+            if ($employeeId) {
+                $emp = Employee::findOrFail($employeeId);
+                Schedule::where('employee_id', $emp->id)->delete();
+                AttendanceRuleEngine::recalculateTodayForEmployee($emp->id);
+
+                return $this->redirectToIndex()
+                    ->with('success', "Cleared all scheduled shifts for {$emp->full_name}.");
+            }
+
+            Schedule::query()->delete();
+            Employee::pluck('id')->each(
+                fn ($empId) => AttendanceRuleEngine::recalculateTodayForEmployee((int) $empId)
+            );
+
+            return $this->redirectToIndex()
+                ->with('success', 'All weekly shifts have been cleared for a fresh schedule.');
+        }
+
+        // =====================================================================
+        // COPY MODE B: COPY ONE DAY'S CREW TO OTHER DAY(S) (MON–SAT)
+        // =====================================================================
+        if ($copyMode === 'day') {
+            $validated = $request->validate([
+                'source_day'    => ['required', "in:{$validDays}"],
+                'target_days'   => ['required', 'array', 'min:1'],
+                'target_days.*' => ["in:{$validDays}", 'different:source_day'],
+            ], [
+                'source_day.required'  => 'Select a source day to copy from.',
+                'target_days.required' => 'Select at least one target day to copy onto.',
+                'target_days.min'      => 'Select at least one target day to copy onto.',
+            ]);
+
+            $sourceSlots = Schedule::where('day_of_week', $validated['source_day'])->get();
+
+            if ($sourceSlots->isEmpty()) {
+                return $this->redirectToIndex()
+                    ->with('error', "No employees are scheduled on {$validated['source_day']} to copy.");
+            }
+
+            DB::transaction(function () use ($validated, $sourceSlots, $hasGraceCol) {
+                foreach ($validated['target_days'] as $targetDay) {
+                    Schedule::where('day_of_week', $targetDay)->delete();
+
+                    foreach ($sourceSlots as $slot) {
+                        $data = [
+                            'employee_id' => $slot->employee_id,
+                            'day_of_week' => $targetDay,
+                            'start_time'  => $slot->start_time,
+                            'end_time'    => $slot->end_time,
+                        ];
+
+                        if ($hasGraceCol) {
+                            $data['grace_period_minutes'] = $slot->grace_period_minutes ?? 15;
+                        }
+
+                        Schedule::create($data);
+                    }
+                }
+            });
+
+            Employee::pluck('id')->each(
+                fn ($empId) => AttendanceRuleEngine::recalculateTodayForEmployee((int) $empId)
+            );
+
+            $targetList = implode(', ', $validated['target_days']);
+
+            return $this->redirectToIndex()
+                ->with('success', "Copied {$validated['source_day']}'s roster ({$sourceSlots->count()} staff) to {$targetList}.");
+        }
+
+        // =====================================================================
+        // COPY MODE C: COPY EMPLOYEE'S WEEKLY SCHEDULE TO OTHER EMPLOYEES
+        // =====================================================================
+        $validated = $request->validate([
+            'source_employee_id'    => ['required', 'exists:employees,id'],
+            'target_employee_ids'   => ['required', 'array', 'min:1'],
+            'target_employee_ids.*' => ['exists:employees,id', 'different:source_employee_id'],
+        ], [
+            'source_employee_id.required'  => 'Select a source employee to copy from.',
+            'target_employee_ids.required' => 'Select at least one employee to receive the copied schedule.',
+            'target_employee_ids.min'      => 'Select at least one employee to receive the copied schedule.',
+        ]);
+
+        $sourceEmployee  = Employee::findOrFail($validated['source_employee_id']);
+        $sourceSchedules = Schedule::where('employee_id', $sourceEmployee->id)
+            ->whereIn('day_of_week', ['Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday'])
+            ->get();
+
+        if ($sourceSchedules->isEmpty()) {
+            return $this->redirectToIndex()
+                ->with('error', "{$sourceEmployee->full_name} has no assigned shifts to copy.");
+        }
+
+        DB::transaction(function () use ($validated, $sourceSchedules, $hasGraceCol) {
+            foreach ($validated['target_employee_ids'] as $targetId) {
+                Schedule::where('employee_id', $targetId)->delete();
+
+                foreach ($sourceSchedules as $slot) {
+                    $data = [
+                        'employee_id' => $targetId,
+                        'day_of_week' => $slot->day_of_week,
+                        'start_time'  => $slot->start_time,
+                        'end_time'    => $slot->end_time,
+                    ];
+
+                    if ($hasGraceCol) {
+                        $data['grace_period_minutes'] = $slot->grace_period_minutes ?? 15;
+                    }
+
+                    Schedule::create($data);
+                }
+            }
+        });
+
+        foreach ($validated['target_employee_ids'] as $targetId) {
+            AttendanceRuleEngine::recalculateTodayForEmployee((int) $targetId);
+        }
+
+        $targetCount = count($validated['target_employee_ids']);
+
+        return $this->redirectToIndex()
+            ->with('success', "Copied {$sourceEmployee->full_name}'s schedule to {$targetCount} employee(s).");
+    }
+
+    public function destroy(Schedule $schedule)
+    {
+        $employeeId   = (int) $schedule->employee_id;
+        $employeeName = $schedule->employee?->full_name ?? 'Employee';
+        $dayName      = $schedule->day_of_week;
+
+        $schedule->delete();
+        AttendanceRuleEngine::recalculateTodayForEmployee($employeeId);
+
+        return $this->redirectToIndex()
+            ->with('success', "Removed {$dayName} shift for {$employeeName}.");
+    }
+
+    private function redirectToIndex()
+    {
+        if (Route::has('admin.schedules.index')) {
+            return redirect()->route('admin.schedules.index');
+        }
+
+        if (Route::has('admin.schedules')) {
+            return redirect()->route('admin.schedules');
+        }
+
+        return redirect('/admin/schedules');
+    }
+}<?php
+
+namespace App\Http\Controllers;
+
+use App\Models\Attendance;
+use App\Models\Employee;
+use App\Models\Schedule;
+use Carbon\Carbon;
+use Illuminate\Http\Request;
+use Illuminate\Support\Facades\Hash;
+use Illuminate\Support\Facades\Schema;
+use Illuminate\Support\Fluent;
+
+class EmployeePortalController extends Controller
+{
+    public function index()
+    {
+        $employee = $this->currentEmployee();
+        $today    = Carbon::today();
+        $dayName  = $today->format('l');
+        $dateCol  = Schema::hasColumn('attendances', 'date') ? 'date' : 'time_in';
+
+        // Today's Schedule
+        $todaySchedule = Schedule::where('employee_id', $employee->id)
+            ->whereRaw('LOWER(day_of_week) = ?', [strtolower($dayName)])
+            ->first();
+
+        // Today's Attendance Log
+        $todayAttendance = Attendance::where('employee_id', $employee->id)
+            ->whereDate($dateCol, $today)
+            ->latest('id')
+            ->first();
+
+        // Weekly & Monthly Hours
+        $weekStart  = $today->copy()->startOfWeek();
+        $monthStart = $today->copy()->startOfMonth();
+
+        $weeklyLogs = Attendance::where('employee_id', $employee->id)
+            ->whereDate($dateCol, '>=', $weekStart)
+            ->get();
+
+        $monthlyLogs = Attendance::where('employee_id', $employee->id)
+            ->whereDate($dateCol, '>=', $monthStart)
+            ->get();
+
+        $weeklyHours  = $this->calculateTotalHours($weeklyLogs);
+        $monthlyHours = $this->calculateTotalHours($monthlyLogs);
+
+        // Separated Late & Absent Counters (This Month)
+        $lateCount = $monthlyLogs->filter(
+            fn ($log) => strtolower((string) ($log->status ?? '')) === 'late' || ($log->late_minutes ?? 0) > 0
+        )->count();
+
+        $absentCount = $monthlyLogs->filter(
+            fn ($log) => strtolower((string) ($log->status ?? '')) === 'absent'
+        )->count();
+
+        // Recent Attendance History
+        $recentAttendances = Attendance::where('employee_id', $employee->id)
+            ->orderByDesc($dateCol)
+            ->orderByDesc('id')
+            ->take(10)
+            ->get();
+
+        // Weekly Schedules
+        $schedules = Schedule::where('employee_id', $employee->id)->get();
+
+        return view('employee.dashboard', compact(
+            'employee',
+            'todaySchedule',
+            'todayAttendance',
+            'weeklyHours',
+            'monthlyHours',
+            'lateCount',
+            'absentCount',
+            'recentAttendances',
+            'schedules'
+        ));
+    }
+
+    public function schedule()
+    {
+        $employee          = $this->currentEmployee();
+        $schedules         = Schedule::where('employee_id', $employee->id)->get();
+        $assignedDaysCount = $schedules->count();
+        $daysOfWeek        = ['Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday', 'Sunday'];
+        $scheduleMap       = $schedules->keyBy(fn ($s) => strtolower($s->day_of_week));
+        $weekStart         = Carbon::now()->startOfWeek();
+
+        // Build Mon–Sun weekly roster
+        $weeklyRoster = collect($daysOfWeek)->map(function ($day, $index) use ($weekStart, $scheduleMap) {
+            $dateObj        = $weekStart->copy()->addDays($index);
+            $slot           = $scheduleMap->get(strtolower($day));
+            $startFormatted = $slot ? Carbon::parse($slot->start_time)->format('h:i A') : null;
+            $endFormatted   = $slot ? Carbon::parse($slot->end_time)->format('h:i A') : null;
+            $rangeFormatted = $slot ? "{$startFormatted} – {$endFormatted}" : 'Rest Day';
+            $graceMins      = $slot ? (int) ($slot->grace_period_minutes ?? 15) : 0;
+            $durationHours  = $slot
+                ? round(Carbon::parse($slot->start_time)->diffInMinutes(Carbon::parse($slot->end_time)) / 60, 1)
+                : 0;
+
+            return new Fluent([
+                'day_name'      => $day,
+                'day'           => $day,
+                'short_day'     => substr($day, 0, 3),
+                'date'          => $dateObj->format('M d'),
+                'date_label'    => $dateObj->format('M d, Y'),
+                'is_today'      => $dateObj->isToday(),
+                'has_shift'     => (bool) $slot,
+                'is_assigned'   => (bool) $slot,
+                'is_rest'       => !$slot,
+                'schedule'      => $slot,
+                'start_time'    => $startFormatted,
+                'end_time'      => $endFormatted,
+                'shift_time'    => $rangeFormatted,
+                'time_range'    => $rangeFormatted,
+                'grace_period'  => $slot ? "{$graceMins} mins" : '—',
+                'grace_minutes' => $graceMins,
+                'hours'         => $durationHours,
+                'duration'      => $slot ? number_format($durationHours, 1) . ' hrs' : '—',
+                'status'        => $slot ? 'Scheduled' : 'Rest Day',
+            ]);
+        });
+
+        // Find Next Upcoming Shift (Today through the next 7 days)
+        $nextShift = null;
+        $now       = Carbon::now();
+
+        for ($i = 0; $i < 7; $i++) {
+            $checkDate = $now->copy()->addDays($i);
+            $dayKey    = strtolower($checkDate->format('l'));
+            $slot      = $scheduleMap->get($dayKey);
+
+            if ($slot) {
+                $shiftStart = Carbon::parse($checkDate->toDateString() . ' ' . $slot->start_time);
+                $shiftEnd   = Carbon::parse($checkDate->toDateString() . ' ' . $slot->end_time);
+
+                if ($i === 0 && $now->greaterThan($shiftEnd)) {
+                    continue;
+                }
+
+                $badge = match ($i) {
+                    0       => 'Today',
+                    1       => 'Tomorrow',
+                    default => $checkDate->format('l'),
+                };
+
+                $timeString = $shiftStart->format('h:i A') . ' – ' . $shiftEnd->format('h:i A');
+
+                $nextShift = new Fluent([
+                    'badge'      => $badge,
+                    'day'        => $checkDate->format('l, M d'),
+                    'day_name'   => $checkDate->format('l'),
+                    'date'       => $checkDate->format('M d, Y'),
+                    'time'       => $timeString,
+                    'shift_time' => $timeString,
+                    'start_time' => $shiftStart->format('h:i A'),
+                    'end_time'   => $shiftEnd->format('h:i A'),
+                ]);
+                break;
+            }
+        }
+
+        return view('employee.schedule', compact(
+            'employee',
+            'schedules',
+            'weeklyRoster',
+            'assignedDaysCount',
+            'nextShift',
+            'daysOfWeek',
+            'scheduleMap'
+        ));
+    }
+
+    public function attendance(Request $request)
+    {
+        $employee = $this->currentEmployee();
+        $dateCol  = Schema::hasColumn('attendances', 'date') ? 'date' : 'time_in';
+        $period   = $request->get('period', 'week'); // 'week', 'month', 'all'
+        $status   = $request->get('status', 'all');  // 'all', 'on_time', 'late', 'absent', 'undertime'
+
+        $baseQuery = Attendance::where('employee_id', $employee->id);
+
+        if ($period === 'week') {
+            $baseQuery->whereDate($dateCol, '>=', Carbon::today()->startOfWeek());
+        } elseif ($period === 'month') {
+            $baseQuery->whereDate($dateCol, '>=', Carbon::today()->startOfMonth());
+        }
+
+        // Summary counters for the selected period
+        $periodLogs  = (clone $baseQuery)->get();
+        $totalHours  = $this->calculateTotalHours($periodLogs);
+        $presentDays = $periodLogs->filter(fn ($l) => strtolower((string) ($l->status ?? '')) !== 'absent')->count();
+        $lateCount   = $periodLogs->filter(fn ($l) => strtolower((string) ($l->status ?? '')) === 'late' || ($l->late_minutes ?? 0) > 0)->count();
+        $absentCount = $periodLogs->filter(fn ($l) => strtolower((string) ($l->status ?? '')) === 'absent')->count();
+        $onTimeCount = $periodLogs->filter(function ($l) {
+            $st = strtolower((string) ($l->status ?? 'on_time'));
+            return $st !== 'late' && $st !== 'absent' && ($l->late_minutes ?? 0) <= 0;
+        })->count();
+
+        $summary = [
+            'total_days'  => $presentDays,
+            'on_time'     => $onTimeCount,
+            'late'        => $lateCount,
+            'absent'      => $absentCount,
+            'total_hours' => number_format($totalHours, 1),
+        ];
+
+        // Apply status filter
+        if ($status !== 'all') {
+            $baseQuery->whereRaw('LOWER(status) = ?', [strtolower($status)]);
+        }
+
+        $attendances = $baseQuery
+            ->orderByDesc($dateCol)
+            ->orderByDesc('id')
+            ->paginate(15)
+            ->withQueryString();
+
+        $logs = $attendances;
+
+        return view('employee.attendance', compact(
+            'employee',
+            'attendances',
+            'logs',
+            'period',
+            'status',
+            'summary',
+            'totalHours',
+            'presentDays',
+            'lateCount',
+            'absentCount'
+        ));
+    }
+
+    public function settings()
+    {
+        $employee = $this->currentEmployee();
+        $user     = auth()->user();
+
+        return view('employee.settings', compact('employee', 'user'));
+    }
+
+    public function updatePassword(Request $request)
+    {
+        $request->validate([
+            'current_password' => ['required', 'current_password'],
+            'password'         => ['required', 'string', 'min:6', 'confirmed'],
+        ]);
+
+        $request->user()->update([
+            'password' => Hash::make($request->password),
+        ]);
+
+        return back()->with('success', 'Your account password has been updated successfully.');
+    }
+
+    public function updatePhoto(Request $request)
+    {
+        $employee = $this->currentEmployee();
+
+        $request->validate([
+            'photo' => ['required', 'image', 'mimes:jpg,jpeg,png,webp', 'max:2048'],
+        ]);
+
+        if (!empty($employee->photo_path) && \Illuminate\Support\Str::startsWith($employee->photo_path, 'employee-photos/')) {
+            \Illuminate\Support\Facades\Storage::disk('public')->delete($employee->photo_path);
+        }
+
+        $path = $request->file('photo')->store('employee-photos', 'public');
+
+        $employee->update([
+            'photo_path' => $path,
+        ]);
+
+        if (\Illuminate\Support\Facades\Schema::hasColumn('users', 'photo_path') && $request->user()) {
+            $request->user()->update(['photo_path' => $path]);
+        }
+
+        return back()->with('success', 'Your profile photo has been updated.');
+    }
+
+    private function currentEmployee(): Employee
+    {
+        $employee = Employee::where('user_id', auth()->id())->first();
+
+        abort_if(!$employee, 403, 'No employee profile is linked to this account.');
+
+        return $employee;
+    }
+
+    private function calculateTotalHours($logs): float
+    {
+        $minutes = $logs->sum(function ($log) {
+            if (!empty($log->total_hours)) {
+                return (float) $log->total_hours * 60;
+            }
+            if ($log->time_in && $log->time_out) {
+                return Carbon::parse($log->time_in)->diffInMinutes(Carbon::parse($log->time_out));
+            }
+            return 0;
+        });
+
+        return round($minutes / 60, 2);
+    }
+}yushie@Samsung:/opt/lampp/htdocs/wangjeetime$ 

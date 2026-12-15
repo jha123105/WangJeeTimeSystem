@@ -31,7 +31,7 @@ class ReportController extends Controller
 
         $summary = [
             'total_logs'  => (clone $summaryQuery)->count(),
-            'present'     => (clone $summaryQuery)->where('status', 'present')->count(),
+            'present'     => (clone $summaryQuery)->whereIn('status', ['present', 'unscheduled', 'undertime'])->count(),
             'late'        => (clone $summaryQuery)->where('status', 'late')->count(),
             'absent'      => (clone $summaryQuery)->where('status', 'absent')->count(),
             'total_hours' => round((float) (clone $summaryQuery)->sum('total_hours'), 2),
@@ -107,7 +107,7 @@ class ReportController extends Controller
 
         $summary = [
             'total_logs'  => $logs->count(),
-            'present'     => $logs->where('status', 'present')->count(),
+            'present'     => $logs->whereIn('status', ['present', 'unscheduled', 'undertime'])->count(),
             'late'        => $logs->where('status', 'late')->count(),
             'absent'      => $logs->where('status', 'absent')->count(),
             'total_hours' => round((float) $logs->sum('total_hours'), 2),
