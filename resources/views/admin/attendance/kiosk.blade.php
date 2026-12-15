@@ -275,10 +275,10 @@
                     <table class="w-full text-left border-collapse">
                         <thead class="sticky top-0 z-10 bg-gray-50 border-b border-gray-200 text-xs uppercase tracking-wider text-gray-500 font-bold">
                             <tr>
-                                <th class="px-4 sm:px-5 py-3">Employee</th>
-                                <th class="px-4 sm:px-5 py-3">Time In</th>
-                                <th class="px-4 sm:px-5 py-3">Time Out</th>
-                                <th class="px-4 sm:px-5 py-3 text-right">Status</th>
+                                <th class="px-4 sm:px-5 py-3 text-left">Employee</th>
+                                <th class="px-4 sm:px-5 py-3 text-center">Time In</th>
+                                <th class="px-4 sm:px-5 py-3 text-center">Time Out</th>
+                                <th class="px-4 sm:px-5 py-3 text-center">Status</th>
                             </tr>
                         </thead>
                         <tbody id="kiosk-logs-tbody" class="divide-y divide-gray-100 text-sm text-charcoal">
@@ -298,7 +298,7 @@
                                     };
                                 @endphp
                                 <tr data-attendance-id="{{ $log->id }}" class="hover:bg-softbg/60 transition">
-                                    <td class="px-4 sm:px-5 py-3">
+                                    <td class="px-4 sm:px-5 py-3 text-left">
                                         <div class="flex items-center gap-2">
                                             <p class="font-bold text-xs sm:text-sm text-charcoal">{{ $log->employee?->full_name ?? 'Employee' }}</p>
                                             <span class="px-1.5 py-0.5 rounded bg-gray-100 text-xs font-bold uppercase text-gray-500">
@@ -309,23 +309,23 @@
                                             <p class="text-xs text-gray-500">{{ $log->employee->position }}</p>
                                         @endif
                                     </td>
-                                    <td class="px-4 sm:px-5 py-3 font-mono text-xs sm:text-sm font-semibold whitespace-nowrap">
+                                    <td class="px-4 sm:px-5 py-3 font-mono text-xs sm:text-sm font-semibold whitespace-nowrap text-center">
                                         {{ $log->time_in ? \Carbon\Carbon::parse($log->time_in)->format('g:i A') : '—' }}
                                     </td>
-                                    <td class="px-4 sm:px-5 py-3 text-xs sm:text-sm whitespace-nowrap">
+                                    <td class="px-4 sm:px-5 py-3 text-xs sm:text-sm whitespace-nowrap text-center">
                                         @if($log->time_out)
                                             <span class="font-mono font-semibold">
                                                 {{ \Carbon\Carbon::parse($log->time_out)->format('g:i A') }}
                                             </span>
                                         @else
-                                            <span class="inline-flex items-center gap-1.5 text-xs font-semibold text-forest">
+                                            <span class="inline-flex items-center justify-center gap-1.5 text-xs font-semibold text-forest">
                                                 <span class="w-2 h-2 rounded-full bg-forest animate-pulse"></span>
                                                 On duty
                                             </span>
                                         @endif
                                     </td>
-                                    <td class="px-4 sm:px-5 py-3 whitespace-nowrap text-right">
-                                        <span class="px-2.5 py-1 rounded-full text-xs font-bold uppercase {{ $badgeClass }}">
+                                    <td class="px-4 sm:px-5 py-3 whitespace-nowrap text-center">
+                                        <span class="inline-block px-2.5 py-1 rounded-full text-xs font-bold uppercase {{ $badgeClass }}">
                                             {{ $badgeLabel }}
                                         </span>
                                     </td>
@@ -518,20 +518,20 @@
             const timeIn   = formatTime12(att.time_in);
             const timeOutHtml = att.time_out
                 ? `<span class="font-mono font-semibold">${formatTime12(att.time_out)}</span>`
-                : `<span class="inline-flex items-center gap-1.5 text-xs font-semibold text-forest"><span class="w-2 h-2 rounded-full bg-forest animate-pulse"></span>On duty</span>`;
+                : `<span class="inline-flex items-center justify-center gap-1.5 text-xs font-semibold text-forest"><span class="w-2 h-2 rounded-full bg-forest animate-pulse"></span>On duty</span>`;
 
             const rowHtml = `
-                <td class="px-4 sm:px-5 py-3">
+                <td class="px-4 sm:px-5 py-3 text-left">
                     <div class="flex items-center gap-2">
                         <p class="font-bold text-xs sm:text-sm text-charcoal">${empName}</p>
                         <span class="px-1.5 py-0.5 rounded bg-gray-100 text-xs font-bold uppercase text-gray-500">${method}</span>
                     </div>
                     ${empPos}
                 </td>
-                <td class="px-4 sm:px-5 py-3 font-mono text-xs sm:text-sm font-semibold whitespace-nowrap">${timeIn}</td>
-                <td class="px-4 sm:px-5 py-3 text-xs sm:text-sm whitespace-nowrap">${timeOutHtml}</td>
-                <td class="px-4 sm:px-5 py-3 whitespace-nowrap text-right">
-                    <span class="px-2.5 py-1 rounded-full text-xs font-bold uppercase ${badgeClass}">${badgeLabel}</span>
+                <td class="px-4 sm:px-5 py-3 font-mono text-xs sm:text-sm font-semibold whitespace-nowrap text-center">${timeIn}</td>
+                <td class="px-4 sm:px-5 py-3 text-xs sm:text-sm whitespace-nowrap text-center">${timeOutHtml}</td>
+                <td class="px-4 sm:px-5 py-3 whitespace-nowrap text-center">
+                    <span class="inline-block px-2.5 py-1 rounded-full text-xs font-bold uppercase ${badgeClass}">${badgeLabel}</span>
                 </td>
             `;
 
